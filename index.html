@@ -18,7 +18,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="style.css?v=20260813_6">
+    <link rel="stylesheet" href="style.css?v=20260813_7">
 </head>
 <body>
 
@@ -116,17 +116,26 @@
                         <div class="form-group col-6">
                             <label for="log-period"><i class="fa-solid fa-clock-rotate-left"></i> คาบเรียน/ช่วงเวลา <span class="req">*</span></label>
                             <select id="log-period" class="form-control">
-                                <option value="">-- เลือกคาบเรียน --</option>
-                                <option value="คาบที่ 1 (08.30 - 09.30 น.)">คาบที่ 1 (08.30 - 09.30 น.)</option>
-                                <option value="คาบที่ 2 (09.30 - 10.30 น.)">คาบที่ 2 (09.30 - 10.30 น.)</option>
-                                <option value="คาบที่ 3 (10.30 - 11.30 น.)">คาบที่ 3 (10.30 - 11.30 น.)</option>
-                                <option value="คาบที่ 4 (11.30 - 12.30 น.)">คาบที่ 4 (11.30 - 12.30 น.)</option>
-                                <option value="คาบที่ 5 (12.30 - 13.30 น.)">คาบที่ 5 (12.30 - 13.30 น.)</option>
-                                <option value="คาบที่ 6 (13.30 - 14.30 น.)">คาบที่ 6 (13.30 - 14.30 น.)</option>
-                                <option value="คาบที่ 7 (14.30 - 15.30 น.)">คาบที่ 7 (14.30 - 15.30 น.)</option>
-                                <option value="ช่วงเช้า (2 คาบติด)">ช่วงเช้า (2 คาบติด)</option>
-                                <option value="ช่วงบ่าย (2 คาบติด)">ช่วงบ่าย (2 คาบติด)</option>
-                                <option value="กิจกรรมพิเศษ/อบรม">กิจกรรมพิเศษ/อบรม</option>
+                                <option value="">-- เลือกคาบเรียน / ช่วงเวลา --</option>
+                                <optgroup label="⏰ คาบเรียนปกติตามตาราง">
+                                    <option value="คาบที่ 1 (08.30 - 09.30 น.)">คาบที่ 1 (08.30 - 09.30 น.)</option>
+                                    <option value="คาบที่ 2 (09.30 - 10.30 น.)">คาบที่ 2 (09.30 - 10.30 น.)</option>
+                                    <option value="คาบที่ 3 (10.30 - 11.30 น.)">คาบที่ 3 (10.30 - 11.30 น.)</option>
+                                    <option value="คาบที่ 4 (11.30 - 12.30 น.)">คาบที่ 4 (11.30 - 12.30 น.)</option>
+                                    <option value="คาบที่ 5 (12.30 - 13.30 น.)">คาบที่ 5 (12.30 - 13.30 น.)</option>
+                                    <option value="คาบที่ 6 (13.30 - 14.30 น.)">คาบที่ 6 (13.30 - 14.30 น.)</option>
+                                    <option value="คาบที่ 7 (14.30 - 15.30 น.)">คาบที่ 7 (14.30 - 15.30 น.)</option>
+                                </optgroup>
+                                <optgroup label="☀️ ช่วงเวลาวันทำการปกติ">
+                                    <option value="ช่วงเช้า (2-3 คาบติด)">ช่วงเช้า (2-3 คาบติด)</option>
+                                    <option value="ช่วงบ่าย (2-3 คาบติด)">ช่วงบ่าย (2-3 คาบติด)</option>
+                                    <option value="กิจกรรมพิเศษ/อบรมในเวลาราชการ">กิจกรรมพิเศษ/อบรมในเวลาราชการ</option>
+                                </optgroup>
+                                <optgroup label="🌙 นอกเวลาราชการ & วันหยุด">
+                                    <option value="นอกเวลาราชการ - หลังเลิกเรียน (เย็นวันจันทร์-ศุกร์)">นอกเวลาราชการ - หลังเลิกเรียน (เย็นวันจันทร์-ศุกร์)</option>
+                                    <option value="นอกเวลาราชการ - วันเสาร์ / วันอาทิตย์ (อบรม/เข้าค่าย)">นอกเวลาราชการ - วันเสาร์ / วันอาทิตย์ (อบรม/เข้าค่าย)</option>
+                                    <option value="นอกเวลาราชการ - วันหยุดนักขัตฤกษ์ / ปิดภาคเรียน">นอกเวลาราชการ - วันหยุดนักขัตฤกษ์ / ปิดภาคเรียน</option>
+                                </optgroup>
                             </select>
                         </div>
                     </div>
@@ -202,7 +211,7 @@
 
                     <div class="form-group" id="group-other-activity" style="display: none;">
                         <label for="other-activity-detail" class="text-primary"><i class="fa-solid fa-pen"></i> ระบุกิจกรรมอื่นๆ <span class="req">*</span></label>
-                        <input type="text" id="other-activity-detail" class="form-control" placeholder="เช่น กิจกรรมแนะแนวอาชีพดิจิทัล, อบรมสภานนักเรียน">
+                        <input type="text" id="other-activity-detail" class="form-control" placeholder="เช่น กิจกรรมแนะแนวอาชีพดิจิทัล, อบรมสภานักเรียน">
                     </div>
 
                     <div class="form-group">
@@ -366,6 +375,6 @@
     <div class="toast-container" id="toast-container"></div>
 
     <!-- Custom JavaScript with Cache Bashing Version -->
-    <script src="app.js?v=20260813_7"></script>
+    <script src="app.js?v=20260813_8"></script>
 </body>
 </html>
