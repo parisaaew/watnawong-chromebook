@@ -1,11 +1,10 @@
 /**
  * ระบบบันทึกการใช้งาน Chromebook - โรงเรียนวัดนาวง
- * Main Application Script (Production Live Web Version)
- * Direct Cloudflare Pages D1 Sync & Clean Production State
+ * Main Application Script (Clean Production Version)
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    const STORAGE_KEY = 'watnawong_chromebook_logs_prod';
+    const STORAGE_KEY = 'watnawong_chromebook_logs_v11';
     const API_ENDPOINT = '/api/logs';
     
     let logsData = [];
@@ -40,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('attachEventListeners error:', e);
     }
 
-    // --- STEP 4: FETCH PRODUCTION DATA FROM CLOUDFLARE D1 ---
+    // --- STEP 4: FETCH DATA DIRECTLY FROM CLOUDFLARE D1 ---
     try {
         fetchLogsFromDatabase();
     } catch (e) {
@@ -95,21 +94,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const btnRemoveImage = document.getElementById('btn-remove-image');
         const searchInput = document.getElementById('search-input');
         const filterSubject = document.getElementById('filter-subject');
-        const btnDemoData = document.getElementById('btn-demo-data');
         const btnExportCsv = document.getElementById('btn-export-csv');
-        const btnExportJson = document.getElementById('btn-export-json');
 
-        // Button Click Event for Submit
         if (btnSubmit) {
             btnSubmit.addEventListener('click', validateAndSaveForm);
         }
 
-        // Form Submit Event
         if (logForm) {
             logForm.addEventListener('submit', validateAndSaveForm);
         }
 
-        // Toggle custom "อื่นๆ" input
         if (activityTypeSelect) {
             activityTypeSelect.addEventListener('change', (e) => {
                 if (groupOtherActivity && otherActivityDetailInput) {
@@ -123,7 +117,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Image Upload
         if (imageUploadInput) {
             imageUploadInput.addEventListener('change', (e) => {
                 const file = e.target.files[0];
@@ -153,22 +146,11 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Search & Filter
         if (searchInput) searchInput.addEventListener('input', renderTable);
         if (filterSubject) filterSubject.addEventListener('change', renderTable);
 
-        // Buttons
-        if (btnDemoData) {
-            btnDemoData.addEventListener('click', () => {
-                if (confirm('ต้องการโหลดข้อมูลตัวอย่างใช่หรือไม่?')) {
-                    loadDemoData(true);
-                }
-            });
-        }
         if (btnExportCsv) btnExportCsv.addEventListener('click', exportToCSV);
-        if (btnExportJson) btnExportJson.addEventListener('click', exportToJSON);
 
-        // Modal Close
         const btnCloseModal = document.getElementById('btn-close-modal');
         const btnModalCloseAction = document.getElementById('btn-modal-close-action');
         const detailModal = document.getElementById('detail-modal');
@@ -189,17 +171,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await res.json();
                 if (Array.isArray(data)) {
                     logsData = data;
-                    saveLocalCache();
+                    renderApp();
+                    return;
+                }
+            } else {
+                const errData = await res.json();
+                if (errData.error === 'DB_BINDING_MISSING') {
+                    showToast('⚠️ กรุณาผูก D1 Database ใน Cloudflare Pages Settings -> Functions', 'warning');
                 }
             }
         } catch (err) {
-            console.warn('Production D1 API fetch:', err);
+            console.warn('API fetch error:', err);
         }
 
         renderApp();
     }
 
-    function validateAndSaveForm(e) {
+    async function validateAndSaveForm(e) {
         if (e) e.preventDefault();
 
         const logDateVal = document.getElementById('log-date')?.value;
@@ -213,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const activityDetailVal = document.getElementById('activity-detail')?.value.trim();
         const learningOutcomeVal = document.getElementById('learning-outcome')?.value.trim();
 
-        // --- VALIDATION CHECKS WITH CLEAR TOAST MESSAGES ---
+        // --- VALIDATION CHECKS ---
         if (!logDateVal) {
             showToast('⚠️ กรุณาเลือก "วันที่ใช้งาน"', 'warning');
             document.getElementById('log-date')?.focus();
@@ -265,7 +253,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // --- BUILD NEW LOG ITEM ---
         let finalActivityType = activityTypeVal;
         if (activityTypeVal.startsWith('อื่นๆ') && otherActivityVal) {
             finalActivityType = `อื่นๆ (${otherActivityVal})`;
@@ -286,22 +273,31 @@ document.addEventListener('DOMContentLoaded', () => {
             createdAt: new Date().toISOString()
         };
 
-        // 1. เพิ่มข้อมูลทันทีและอัปเดตหน้าจอ
-        logsData.unshift(newLog);
-        saveLocalCache();
-        renderApp();
+        showToast('กำลังบันทึกข้อมูลเข้า Cloudflare D1 Database...', 'info');
 
-        // 2. แสดง Toast สำเร็จ
-        showToast('🎉 บันทึกข้อมูลการใช้งาน Chromebook สำเร็จแล้ว!', 'success');
+        try {
+            const res = await fetch(API_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newLog)
+            });
 
-        // 3. ส่งข้อมูลเข้า Cloudflare D1 Database
-        fetch(API_ENDPOINT, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(newLog)
-        }).catch(err => console.warn('Backend POST sync:', err));
+            if (res.ok) {
+                showToast('💾 บันทึกตรงเข้าฐานข้อมูล Cloudflare D1 สำเร็จแล้ว!', 'success');
+                fetchLogsFromDatabase();
+            } else {
+                const errJson = await res.json();
+                if (errJson.error === 'DB_BINDING_MISSING') {
+                    showToast('⚠️ กรุณาผูก D1 Database ใน Cloudflare Pages Settings -> Functions', 'warning');
+                } else {
+                    showToast(`เกิดข้อผิดพลาดจากฐานข้อมูล: ${errJson.error}`, 'warning');
+                }
+            }
+        } catch (err) {
+            console.error('API Post Error:', err);
+            showToast('ไม่สามารถเชื่อมต่อ Cloudflare D1 Database ได้', 'warning');
+        }
 
-        // 4. ล้างข้อมูลในฟอร์ม
         const logForm = document.getElementById('chromebook-log-form');
         const imagePreviewContainer = document.getElementById('image-preview-container');
         const imagePreview = document.getElementById('image-preview');
@@ -525,17 +521,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     window.deleteLogFromDatabase = async function(id) {
-        if (confirm('คุณต้องการลบรายการบันทึกนี้ใช่หรือไม่?')) {
-            logsData = logsData.filter(x => x.id !== id);
-            saveLocalCache();
-            renderApp();
-
+        if (confirm('คุณต้องการลบรายการบันทึกนี้ออกจากฐานข้อมูลใช่หรือไม่?')) {
             try {
-                await fetch(`${API_ENDPOINT}?id=${id}`, { method: 'DELETE' });
+                const res = await fetch(`${API_ENDPOINT}?id=${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showToast('ลบรายการบันทึกออกจาก Cloudflare D1 สำเร็จแล้ว', 'info');
+                    fetchLogsFromDatabase();
+                }
             } catch (err) {
-                console.warn('API delete fallback:', err);
+                console.error('Delete error:', err);
             }
-            showToast('ลบรายการบันทึกเรียบร้อยแล้ว', 'info');
         }
     };
 
@@ -655,80 +650,6 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.removeChild(link);
 
         showToast('ส่งออกไฟล์ CSV สำหรับ Excel เรียบร้อยแล้ว', 'success');
-    }
-
-    function exportToJSON() {
-        if (!logsData || logsData.length === 0) {
-            showToast('ไม่มีข้อมูลในการสำรอง', 'warning');
-            return;
-        }
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(logsData, null, 2));
-        const downloadAnchor = document.createElement('a');
-        downloadAnchor.setAttribute("href", dataStr);
-        downloadAnchor.setAttribute("download", `watnawong_chromebook_backup_${new Date().toISOString().split('T')[0]}.json`);
-        document.body.appendChild(downloadAnchor);
-        downloadAnchor.click();
-        downloadAnchor.remove();
-        showToast('สำรองไฟล์ JSON เรียบร้อยแล้ว', 'success');
-    }
-
-    function loadDemoData(notify = true) {
-        const today = new Date().toISOString().split('T')[0];
-        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-        const twoDaysAgo = new Date(Date.now() - 172800000).toISOString().split('T')[0];
-
-        const demoLogs = [
-            {
-                id: 'LOG-DEMO-001',
-                date: today,
-                period: 'คาบที่ 2 (09.30 - 10.30 น.)',
-                teacherName: 'คุณครูสมพร ใจดี',
-                subjectGroup: 'วิทยาศาสตร์และเทคโนโลยี',
-                gradeLevel: 'ประถมศึกษาปีที่ 5',
-                deviceNumber: 'CB-01 ถึง CB-25',
-                activityType: 'ทำแบบทดสอบ/เก็บคะแนนออนไลน์ (Google Forms/Quizizz)',
-                activityDetail: 'ให้นักเรียนทำแบบทดสอบย่อยเรื่อง แรงและความดัน ผ่าน Google Forms และตรวจผลคะแนนแบบทันที',
-                learningOutcome: 'นักเรียนทำแบบทดสอบเสร็จครบทุกคน 25 คน โดยมีคะแนนเฉลี่ยร้อยละ 84 นักเรียนเข้าใจวิธีการใช้แป้นพิมพ์และทักษะดิจิทัลเบื้องต้นได้เป็นอย่างดี',
-                image: null,
-                createdAt: new Date().toISOString()
-            },
-            {
-                id: 'LOG-DEMO-002',
-                date: yesterday,
-                period: 'คาบที่ 4 (11.30 - 12.30 น.)',
-                teacherName: 'คุณครูอารียา สุขสันต์',
-                subjectGroup: 'คณิตศาสตร์',
-                gradeLevel: 'มัธยมศึกษาปีที่ 2',
-                deviceNumber: 'CB-01 ถึง CB-30',
-                activityType: 'สื่อการเรียนรู้อินเทอร์แอคทีฟ (Kahoot/Canva/Liveworksheets)',
-                activityDetail: 'ทบทวนสูตรทฤษฎีบทพีทาโกรัส ผ่านเกมตอบคำถาม Kahoot interactive',
-                learningOutcome: 'นักเรียนมีความกระตือรือร้นและสนุกสนานในการเรียนรู้ สามารถประยุกต์ใช้สูตรแก้โจทย์คณิตศาสตร์ผ่านเกมได้รวดเร็วขึ้น',
-                image: null,
-                createdAt: new Date().toISOString()
-            },
-            {
-                id: 'LOG-DEMO-003',
-                date: twoDaysAgo,
-                period: 'คาบที่ 5 (12.30 - 13.30 น.)',
-                teacherName: 'คุณครูวิชัย รักการสอน',
-                subjectGroup: 'ภาษาต่างประเทศ',
-                gradeLevel: 'ประถมศึกษาปีที่ 6',
-                deviceNumber: 'CB-08',
-                activityType: 'อื่นๆ (กิจกรรมแนะแนวอาชีพดิจิทัล)',
-                activityDetail: 'สืบค้นคำศัพท์และอาชีพน่าสนใจในยุคดิจิทัลเพื่อทำคลิปสั้นนำเสนอ',
-                learningOutcome: 'นักเรียนเรียนรู้การค้นคว้าคำศัพท์และบันทึกข้อมูลร่วมกัน สามารถนำเสนอผลงานกลุ่มหน้าชั้นเรียนได้สำเร็จ',
-                image: null,
-                createdAt: new Date().toISOString()
-            }
-        ];
-
-        logsData = demoLogs;
-        saveLocalCache();
-        renderApp();
-
-        if (notify) {
-            showToast('โหลดข้อมูลตัวอย่างเรียบร้อยแล้ว!', 'info');
-        }
     }
 
     function formatThaiDate(dateStr) {

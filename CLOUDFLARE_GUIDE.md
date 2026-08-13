@@ -1,44 +1,24 @@
-# ข้อมูลฐานข้อมูล Cloudflare D1 (โรงเรียนวัดนาวง)
+# วิธีแก้ปัญหาเมื่อเอาขึ้น GitHub / Cloudflare Pages แล้วบันทึกไม่ลงฐานข้อมูล
 
-ระบบเชื่อมต่อกับฐานข้อมูล Cloudflare D1 ที่ท่านได้สร้างขึ้นเรียบร้อยแล้ว:
-
-- **ชื่อฐานข้อมูล (Database Name)**: `watnawong_chromebook_db`
-- **Database ID**: `c2d345b3-8fbd-4ed7-b583-88076f2eb093`
-- **Account ID**: `7f621ca96e672309382a715ea1c8e6f1`
-- **ลิงก์หน้าแดชบอร์ด**: [dash.cloudflare.com/.../watnawong_chromebook_db](https://dash.cloudflare.com/7f621ca96e672309382a715ea1c8e6f1/workers/d1/databases/c2d345b3-8fbd-4ed7-b583-88076f2eb093/metrics)
+เหตุผลที่เมื่อนำไฟล์ขึ้น GitHub / Cloudflare Pages แล้วกดบันทึกแล้วยังไม่เข้าฐานข้อมูล เกิดจาก ** Cloudflare Pages ยังไม่ได้ผูกการเชื่อมต่อ D1 Database เข้ากับตัวเว็บ** (ต้องกดผูก 1 คลิกในหน้าตั้งค่าก่อนครับ)
 
 ---
 
-## 📌 ขั้นตอนสร้างตารางข้อมูลใน Console (ทำเพียง 1 นาที)
+## ⚡ ขั้นตอนเปิดการบันทึกตรงลง Cloudflare D1 บน Cloudflare Pages (ทำ 1 นาที)
 
-1. คลิกเปิดลิงก์ฐานข้อมูล Cloudflare D1 ของท่าน: [watnawong_chromebook_db](https://dash.cloudflare.com/7f621ca96e672309382a715ea1c8e6f1/workers/d1/databases/c2d345b3-8fbd-4ed7-b583-88076f2eb093/metrics)
-2. คลิกเลือกแท็บ **Console** ด้านบน
-3. คัดลอกคำสั่ง SQL ด้านล่างนี้ไปวางแล้วกด **Execute**:
-
-```sql
-CREATE TABLE IF NOT EXISTS chromebook_logs (
-    id TEXT PRIMARY KEY,
-    date TEXT NOT NULL,
-    period TEXT NOT NULL,
-    teacher_name TEXT NOT NULL,
-    subject_group TEXT NOT NULL,
-    grade_level TEXT NOT NULL,
-    device_number TEXT NOT NULL,
-    activity_type TEXT NOT NULL,
-    activity_detail TEXT NOT NULL,
-    learning_outcome TEXT NOT NULL,
-    image TEXT,
-    created_at TEXT NOT NULL
-);
-```
+1. เข้าสู่ระบบ [Cloudflare Dashboard](https://dash.cloudflare.com)
+2. ไปที่เมนู **Workers & Pages** ➡️ คลิกเข้าไปที่ชื่อโครงการ Pages ของท่าน (เช่น `watnawong-chromebook`)
+3. คลิกแท็บ **Settings** ด้านบน ➡️ เลือกเมนูย่อย **Functions** แถบซ้ายมือ
+4. เลื่อนลงมาที่หัวข้อ **D1 Database Bindings** ➡️ กดปุ่ม **Add binding**
+   - **Variable name**: พิมพ์คำว่า `DB` *(ต้องเป็นพิมพ์ใหญ่เท่านั้น)*
+   - **D1 Database**: เลือกฐานข้อมูล `watnawong_chromebook_db` (`c2d345b3-8fbd-4ed7-b583-88076f2eb093`)
+   - กดปุ่ม **Save**
 
 ---
 
-## 🚀 ขั้นตอนผูกฐานข้อมูลกับ Cloudflare Pages
+## 🔄 หลังกด Save เรียบร้อยแล้ว:
 
-1. ใน Cloudflare Dashboard ไปที่เมนู **Workers & Pages** ➡️ เลือกแท็บ **Pages**
-2. อัปโหลดโฟลเดอร์นี้ขึ้นไปตั้งชื่อ `watnawong-chromebook`
-3. ไปที่ **Settings** ➡️ **Functions** ➡️ ตรงหัวข้อ **D1 Database Bindings** กด **Add binding**
-   - **Variable name**: พิมพ์ `DB`
-   - **D1 Database**: เลือก `watnawong_chromebook_db` (`c2d345b3-8fbd-4ed7-b583-88076f2eb093`)
-   - กด **Save**
+1. ให้กด **Retry deployment** หรือ ดันไฟล์อัปเดตใหม่ขึ้น GitHub
+2. เมื่อเข้าใช้งานเว็บ ทุกครั้งที่ครูกรอกฟอร์มแล้วกด **"บันทึกข้อมูลการใช้งาน"**:
+   - ข้อมูลจะยิงตรงเข้าฐานข้อมูล Cloudflare D1
+   - **ครูทุกคนเปิดเว็บจากเครื่องไหน เบราว์เซอร์ไหน หรือมือถือเครื่องใด จะเห็นประวัติข้อมูลอัปเดตตรงกันทั้งหมดทันทีครับ!**
