@@ -1,0 +1,8 @@
+name = "watnawong-chromebook-api"
+main = "worker.js"
+compatibility_date = "2026-08-13"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "watnawong_chromebook_db"
+database_id = "<YOUR_CLOUDFLARE_D1_DATABASE_ID>"

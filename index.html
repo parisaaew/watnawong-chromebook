@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกการใช้งาน Chromebook - โรงเรียนวัดนาวง</title>
+    <meta name="description" content="ระบบบันทึก ติดตาม และสำรวจการใช้งาน Chromebook ในกิจกรรมการเรียนการสอน โรงเรียนวัดนาวง">
+    
+    <!-- Google Fonts: Prompt & Sarabun -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Header / Navbar -->
+    <header class="main-header">
+        <div class="container header-container">
+            <div class="brand-box">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-laptop-code"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>ระบบบันทึกการใช้งาน Chromebook</h1>
+                    <p><i class="fa-solid fa-school"></i> โรงเรียนวัดนาวง | สำนักงานเขตพื้นที่การศึกษาประถมศึกษาปทุมธานี เขต 1</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="date-badge" id="current-date-badge">
+                    <i class="fa-regular fa-calendar-days"></i> <span id="live-date-str">กำลังโหลด...</span>
+                </div>
+                <button class="btn btn-outline-light" id="btn-demo-data" title="โหลดข้อมูลตัวอย่าง">
+                    <i class="fa-solid fa-database"></i> โหลดข้อมูลตัวอย่าง
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content container">
+
+        <!-- Stat Cards Section -->
+        <section class="stats-grid">
+            <div class="stat-card blue">
+                <div class="stat-icon">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">บันทึกการใช้งานทั้งหมด</span>
+                    <h2 class="stat-value" id="stat-total-records">0 <small>ครั้ง</small></h2>
+                    <span class="stat-desc" id="sync-status-desc"><i class="fa-solid fa-cloud-arrow-up text-emerald"></i> บันทึกตรงลง Cloudflare D1</span>
+                </div>
+            </div>
+
+            <div class="stat-card emerald">
+                <div class="stat-icon">
+                    <i class="fa-solid fa-laptop"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">เครื่องที่ถูกใช้งานสำรวจแล้ว</span>
+                    <h2 class="stat-value" id="stat-total-chromebooks">0 <small>รายการระบุ</small></h2>
+                    <span class="stat-desc"><i class="fa-solid fa-microchip"></i> หมายเลขเครื่อง</span>
+                </div>
+            </div>
+
+            <div class="stat-card purple">
+                <div class="stat-icon">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">กลุ่มสาระที่ใช้งานสูงสุด</span>
+                    <h2 class="stat-value-text" id="stat-top-subject">-</h2>
+                    <span class="stat-desc"><i class="fa-solid fa-chart-pie"></i> สถิติการใช้งาน</span>
+                </div>
+            </div>
+
+            <div class="stat-card amber">
+                <div class="stat-icon">
+                    <i class="fa-solid fa-fire"></i>
+                </div>
+                <div class="stat-info">
+                    <span class="stat-label">ประเภทกิจกรรมยอดนิยม</span>
+                    <h2 class="stat-value-text" id="stat-top-activity">-</h2>
+                    <span class="stat-desc"><i class="fa-solid fa-list-check"></i> ลักษณะการใช้งาน</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Form & Quick Summary Grid -->
+        <div class="content-grid">
+            
+            <!-- Left Column: Form Section -->
+            <section class="form-card">
+                <div class="card-header">
+                    <h3><i class="fa-solid fa-pen-to-square"></i> บันทึกการใช้งาน Chromebook</h3>
+                    <p class="subtitle">บันทึกข้อมูลการใช้งานเครื่อง Chromebook กิจกรรมที่ทำ และสรุปผลลัพธ์ในการใช้งาน</p>
+                </div>
+
+                <form id="chromebook-log-form">
+                    
+                    <!-- Section 1: วันเวลาและคาบเรียน -->
+                    <div class="form-section-title">
+                        <i class="fa-regular fa-clock"></i> 1. วันที่และเวลาใช้งาน
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label for="log-date"><i class="fa-regular fa-calendar"></i> วันที่ใช้งาน <span class="req">*</span></label>
+                            <input type="date" id="log-date" class="form-control" required>
+                        </div>
+                        <div class="form-group col-6">
+                            <label for="log-period"><i class="fa-solid fa-clock-rotate-left"></i> คาบเรียน/ช่วงเวลา <span class="req">*</span></label>
+                            <select id="log-period" class="form-control" required>
+                                <option value="">-- เลือกคาบเรียน --</option>
+                                <option value="คาบที่ 1 (08.30 - 09.30 น.)">คาบที่ 1 (08.30 - 09.30 น.)</option>
+                                <option value="คาบที่ 2 (09.30 - 10.30 น.)">คาบที่ 2 (09.30 - 10.30 น.)</option>
+                                <option value="คาบที่ 3 (10.30 - 11.30 น.)">คาบที่ 3 (10.30 - 11.30 น.)</option>
+                                <option value="คาบที่ 4 (11.30 - 12.30 น.)">คาบที่ 4 (11.30 - 12.30 น.)</option>
+                                <option value="คาบที่ 5 (12.30 - 13.30 น.)">คาบที่ 5 (12.30 - 13.30 น.)</option>
+                                <option value="คาบที่ 6 (13.30 - 14.30 น.)">คาบที่ 6 (13.30 - 14.30 น.)</option>
+                                <option value="คาบที่ 7 (14.30 - 15.30 น.)">คาบที่ 7 (14.30 - 15.30 น.)</option>
+                                <option value="ช่วงเช้า (2 คาบติด)">ช่วงเช้า (2 คาบติด)</option>
+                                <option value="ช่วงบ่าย (2 คาบติด)">ช่วงบ่าย (2 คาบติด)</option>
+                                <option value="กิจกรรมพิเศษ/อบรม">กิจกรรมพิเศษ/อบรม</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: ข้อมูลผู้ใช้งานและ Chromebook -->
+                    <div class="form-section-title">
+                        <i class="fa-solid fa-user-tie"></i> 2. ข้อมูลครูผู้สอน & หมายเลขเครื่องที่ใช้
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label for="teacher-name"><i class="fa-solid fa-user-check"></i> ชื่อ-นามสกุล ครูผู้สอน <span class="req">*</span></label>
+                            <input type="text" id="teacher-name" class="form-control" placeholder="เช่น คุณครูสมชาย ใจดี" required>
+                        </div>
+                        <div class="form-group col-6">
+                            <label for="subject-group"><i class="fa-solid fa-book-open"></i> กลุ่มสาระการเรียนรู้ <span class="req">*</span></label>
+                            <select id="subject-group" class="form-control" required>
+                                <option value="">-- เลือกกลุ่มสาระฯ --</option>
+                                <option value="วิทยาศาสตร์และเทคโนโลยี">วิทยาศาสตร์และเทคโนโลยี</option>
+                                <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                                <option value="ภาษาไทย">ภาษาไทย</option>
+                                <option value="ภาษาต่างประเทศ">ภาษาต่างประเทศ</option>
+                                <option value="สังคมศึกษา ศาสนา และวัฒนธรรม">สังคมศึกษา ศาสนา และวัฒนธรรม</option>
+                                <option value="สุขศึกษาและพลศึกษา">สุขศึกษาและพลศึกษา</option>
+                                <option value="ศิลปะ">ศิลปะ</option>
+                                <option value="การงานอาชีพ">การงานอาชีพ</option>
+                                <option value="แนะแนว/กิจกรรมพัฒนาผู้เรียน">แนะแนว/กิจกรรมพัฒนาผู้เรียน</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label for="grade-level"><i class="fa-solid fa-school-flag"></i> ระดับชั้นเรียน <span class="req">*</span></label>
+                            <select id="grade-level" class="form-control" required>
+                                <option value="">-- เลือกระดับชั้น --</option>
+                                <option value="ประถมศึกษาปีที่ 1">ประถมศึกษาปีที่ 1</option>
+                                <option value="ประถมศึกษาปีที่ 2">ประถมศึกษาปีที่ 2</option>
+                                <option value="ประถมศึกษาปีที่ 3">ประถมศึกษาปีที่ 3</option>
+                                <option value="ประถมศึกษาปีที่ 4">ประถมศึกษาปีที่ 4</option>
+                                <option value="ประถมศึกษาปีที่ 5">ประถมศึกษาปีที่ 5</option>
+                                <option value="ประถมศึกษาปีที่ 6">ประถมศึกษาปีที่ 6</option>
+                                <option value="มัธยมศึกษาปีที่ 1">มัธยมศึกษาปีที่ 1</option>
+                                <option value="มัธยมศึกษาปีที่ 2">มัธยมศึกษาปีที่ 2</option>
+                                <option value="มัธยมศึกษาปีที่ 3">มัธยมศึกษาปีที่ 3</option>
+                                <option value="ครู/บุคลากร">ครู/บุคลากร</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-6">
+                            <label for="device-number"><i class="fa-solid fa-laptop"></i> หมายเลขเครื่อง Chromebook <span class="req">*</span></label>
+                            <input type="text" id="device-number" class="form-control" placeholder="เช่น CB-01 หรือ CB-01 ถึง CB-10" required>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: วัตถุประสงค์และกิจกรรม -->
+                    <div class="form-section-title">
+                        <i class="fa-solid fa-list-check"></i> 3. เอาไปใช้ทำอะไร (วัตถุประสงค์ / กิจกรรม)
+                    </div>
+
+                    <div class="form-group">
+                        <label for="activity-type"><i class="fa-solid fa-tags"></i> ประเภทกิจกรรมหลัก <span class="req">*</span></label>
+                        <select id="activity-type" class="form-control" required>
+                            <option value="">-- เลือกประเภทกิจกรรม --</option>
+                            <option value="ทำแบบทดสอบ/เก็บคะแนนออนไลน์ (Google Forms/Quizizz)">ทำแบบทดสอบ/เก็บคะแนนออนไลน์ (Google Forms/Quizizz)</option>
+                            <option value="ค้นคว้าข้อมูลและจัดทำรายงาน/สไลด์ (Google Docs/Slides)">ค้นคว้าข้อมูลและจัดทำรายงาน/สไลด์ (Google Docs/Slides)</option>
+                            <option value="สื่อการเรียนรู้อินเทอร์แอคทีฟ (Kahoot/Canva/Liveworksheets)">สื่อการเรียนรู้อินเทอร์แอคทีฟ (Kahoot/Canva/Liveworksheets)</option>
+                            <option value="เขียนโปรแกรม / วิทยาการคำนวณ (Scratch/Code.org)">เขียนโปรแกรม / วิทยาการคำนวณ (Scratch/Code.org)</option>
+                            <option value="รับชมวีดิทัศน์การสอน / สื่อ DLTV / YouTube Edu">รับชมวีดิทัศน์การสอน / สื่อ DLTV / YouTube Edu</option>
+                            <option value="งานเอกสารครู/จัดทำแผนการสอน/อบรม">งานเอกสารครู/จัดทำแผนการสอน/อบรม</option>
+                            <option value="อื่นๆ">อื่นๆ (โปรดระบุ)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="group-other-activity" style="display: none;">
+                        <label for="other-activity-detail" class="text-primary"><i class="fa-solid fa-pen"></i> ระบุกิจกรรมอื่นๆ <span class="req">*</span></label>
+                        <input type="text" id="other-activity-detail" class="form-control" placeholder="เช่น กิจกรรมแนะแนวอาชีพดิจิทัล, อบรมสภานักเรียน">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="activity-detail"><i class="fa-solid fa-file-pen"></i> รายละเอียดกิจกรรมที่นำเครื่องไปใช้ <span class="req">*</span></label>
+                        <textarea id="activity-detail" class="form-control" rows="2" placeholder="เช่น นำเครื่อง CB-01 ถึง CB-15 ไปให้นักเรียนค้นคว้าเรื่อง ระบบสุริยะ และทำสไลด์นำเสนอ" required></textarea>
+                    </div>
+
+                    <!-- Section 4: ผลลัพธ์ที่ได้จากการใช้ Chrome book -->
+                    <div class="form-section-title highlight">
+                        <i class="fa-solid fa-chart-line"></i> 4. 📊 ผลลัพธ์ที่ได้จากการใช้ Chrome book
+                    </div>
+
+                    <div class="form-group">
+                        <label for="learning-outcome"><i class="fa-solid fa-award"></i> ผลลัพธ์ที่ได้จากการใช้ Chrome book <span class="req">*</span></label>
+                        <textarea id="learning-outcome" class="form-control" rows="3" placeholder="เช่น นักเรียนเข้าใจเนื้อหาผ่านสื่อดิจิทัล สามารถค้นคว้าข้อมูลและทำแบบฝึกหัดได้เสร็จสมบูรณ์ทุกคน" required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="image-upload"><i class="fa-solid fa-camera"></i> แนบรูปภาพบรรยากาศการใช้งาน (เลือกได้)</label>
+                        <div class="image-upload-wrapper">
+                            <input type="file" id="image-upload" accept="image/*" class="file-input-hidden">
+                            <label for="image-upload" class="file-upload-box" id="file-upload-label">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span>คลิกเพื่ออัปโหลดรูปภาพบรรยากาศ</span>
+                                <small>รองรับไฟล์ JPG, PNG (สูงสุด 5MB)</small>
+                            </label>
+                            <div id="image-preview-container" class="image-preview-box" style="display: none;">
+                                <img id="image-preview" src="" alt="ภาพบรรยากาศ">
+                                <button type="button" id="btn-remove-image" class="btn-remove-img" title="ลบรูปภาพ">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-submit">
+                            <i class="fa-solid fa-paper-plane"></i> บันทึกข้อมูลการใช้งาน
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Right Column: Graphs & Quick Actions -->
+            <section class="side-panel">
+                
+                <!-- Graph 1: Usage by Subject Group -->
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h4><i class="fa-solid fa-chart-pie"></i> สัดส่วนการใช้งานแยกตามกลุ่มสาระฯ</h4>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-subjects"></canvas>
+                    </div>
+                </div>
+
+                <!-- Graph 2: Usage by Activity Type -->
+                <div class="chart-card">
+                    <div class="card-header">
+                        <h4><i class="fa-solid fa-chart-bar"></i> สัดส่วนแยกตามประเภทกิจกรรม</h4>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="chart-activities"></canvas>
+                    </div>
+                </div>
+
+                <!-- Quick Export & Backup Box -->
+                <div class="quick-export-card">
+                    <h4><i class="fa-solid fa-file-export"></i> ส่งออกและจัดเก็บข้อมูล</h4>
+                    <p>ดาวน์โหลดรายงานไปใช้งานต่อในรูปแบบ Excel / CSV หรือสำรองข้อมูล</p>
+                    <div class="export-btn-group">
+                        <button class="btn btn-emerald btn-sm" id="btn-export-csv">
+                            <i class="fa-solid fa-file-csv"></i> Export CSV (Excel)
+                        </button>
+                        <button class="btn btn-purple btn-sm" id="btn-export-json">
+                            <i class="fa-solid fa-file-code"></i> สำรอง JSON
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- History Table Section -->
+        <section class="table-card mt-4">
+            <div class="table-header-box">
+                <div>
+                    <h3><i class="fa-solid fa-clock-rotate-left"></i> ประวัติการใช้งาน Chromebook ทั้งหมด</h3>
+                    <p class="subtitle">แสดงรายการบันทึกย้อนหลัง สามารถค้นหาและกรองข้อมูลได้</p>
+                </div>
+                
+                <div class="table-tools">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="search-input" placeholder="ค้นหาตามชื่อครู, หมายเลขเครื่อง, วิชา...">
+                    </div>
+
+                    <div class="filter-box">
+                        <select id="filter-subject" class="form-control-sm">
+                            <option value="ALL">-- ทุกกลุ่มสาระฯ --</option>
+                            <option value="วิทยาศาสตร์และเทคโนโลยี">วิทยาศาสตร์และเทคโนโลยี</option>
+                            <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                            <option value="ภาษาไทย">ภาษาไทย</option>
+                            <option value="ภาษาต่างประเทศ">ภาษาต่างประเทศ</option>
+                            <option value="สังคมศึกษา ศาสนา และวัฒนธรรม">สังคมศึกษา ศาสนาฯ</option>
+                            <option value="สุขศึกษาและพลศึกษา">สุขศึกษา/พละ</option>
+                            <option value="ศิลปะ">ศิลปะ</option>
+                            <option value="การงานอาชีพ">การงานอาชีพ</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="data-table" id="log-table">
+                    <thead>
+                        <tr>
+                            <th>วันที่ / คาบ</th>
+                            <th>ครูผู้สอน / กลุ่มสาระฯ</th>
+                            <th>ชั้นเรียน</th>
+                            <th>หมายเลขเครื่อง</th>
+                            <th>เอาไปใช้ทำอะไร</th>
+                            <th>ผลลัพธ์ที่ได้จากการใช้ Chrome book</th>
+                            <th class="text-center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <!-- Items rendered dynamically by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-footer-info">
+                <span>แสดงข้อมูล <strong id="visible-count">0</strong> จากทั้งหมด <strong id="total-count">0</strong> รายการ</span>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal for Detailed View -->
+    <div class="modal-backdrop" id="detail-modal" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h4><i class="fa-solid fa-circle-info"></i> รายละเอียดบันทึกการใช้งาน Chromebook</h4>
+                <button class="btn-close-modal" id="btn-close-modal">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body-content">
+                <!-- Content inserted by JS -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-modal-close-action">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="main-footer">
+        <div class="container text-center">
+            <p>© 2026 ระบบบันทึกการใช้งาน Chromebook - โรงเรียนวัดนาวง | พัฒนาเพื่อสนับสนุนการเรียนรู้ดิจิทัล</p>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Custom JavaScript -->
+    <script src="app.js"></script>
+</body>
+</html>
