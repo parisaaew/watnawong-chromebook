@@ -18,7 +18,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20260813_4">
 </head>
 <body>
 
@@ -36,9 +36,9 @@
             </div>
             <div class="header-actions">
                 <div class="date-badge" id="current-date-badge">
-                    <i class="fa-regular fa-calendar-days"></i> <span id="live-date-str">กำลังโหลด...</span>
+                    <i class="fa-regular fa-calendar-days"></i> <span id="live-date-str">โรงเรียนวัดนาวง</span>
                 </div>
-                <button class="btn btn-outline-light" id="btn-demo-data" title="โหลดข้อมูลตัวอย่าง">
+                <button class="btn btn-outline-light" id="btn-demo-data" type="button" title="โหลดข้อมูลตัวอย่าง">
                     <i class="fa-solid fa-database"></i> โหลดข้อมูลตัวอย่าง
                 </button>
             </div>
@@ -104,7 +104,7 @@
                     <p class="subtitle">บันทึกข้อมูลการใช้งานเครื่อง Chromebook กิจกรรมที่ทำ และสรุปผลลัพธ์ในการใช้งาน</p>
                 </div>
 
-                <form id="chromebook-log-form">
+                <form id="chromebook-log-form" onsubmit="return false;">
                     
                     <!-- Section 1: วันเวลาและคาบเรียน -->
                     <div class="form-section-title">
@@ -114,11 +114,11 @@
                     <div class="form-row">
                         <div class="form-group col-6">
                             <label for="log-date"><i class="fa-regular fa-calendar"></i> วันที่ใช้งาน <span class="req">*</span></label>
-                            <input type="date" id="log-date" class="form-control" required>
+                            <input type="date" id="log-date" class="form-control">
                         </div>
                         <div class="form-group col-6">
                             <label for="log-period"><i class="fa-solid fa-clock-rotate-left"></i> คาบเรียน/ช่วงเวลา <span class="req">*</span></label>
-                            <select id="log-period" class="form-control" required>
+                            <select id="log-period" class="form-control">
                                 <option value="">-- เลือกคาบเรียน --</option>
                                 <option value="คาบที่ 1 (08.30 - 09.30 น.)">คาบที่ 1 (08.30 - 09.30 น.)</option>
                                 <option value="คาบที่ 2 (09.30 - 10.30 น.)">คาบที่ 2 (09.30 - 10.30 น.)</option>
@@ -142,11 +142,11 @@
                     <div class="form-row">
                         <div class="form-group col-6">
                             <label for="teacher-name"><i class="fa-solid fa-user-check"></i> ชื่อ-นามสกุล ครูผู้สอน <span class="req">*</span></label>
-                            <input type="text" id="teacher-name" class="form-control" placeholder="เช่น คุณครูสมชาย ใจดี" required>
+                            <input type="text" id="teacher-name" class="form-control" placeholder="เช่น คุณครูสมชาย ใจดี">
                         </div>
                         <div class="form-group col-6">
                             <label for="subject-group"><i class="fa-solid fa-book-open"></i> กลุ่มสาระการเรียนรู้ <span class="req">*</span></label>
-                            <select id="subject-group" class="form-control" required>
+                            <select id="subject-group" class="form-control">
                                 <option value="">-- เลือกกลุ่มสาระฯ --</option>
                                 <option value="วิทยาศาสตร์และเทคโนโลยี">วิทยาศาสตร์และเทคโนโลยี</option>
                                 <option value="คณิตศาสตร์">คณิตศาสตร์</option>
@@ -164,7 +164,7 @@
                     <div class="form-row">
                         <div class="form-group col-6">
                             <label for="grade-level"><i class="fa-solid fa-school-flag"></i> ระดับชั้นเรียน <span class="req">*</span></label>
-                            <select id="grade-level" class="form-control" required>
+                            <select id="grade-level" class="form-control">
                                 <option value="">-- เลือกระดับชั้น --</option>
                                 <option value="ประถมศึกษาปีที่ 1">ประถมศึกษาปีที่ 1</option>
                                 <option value="ประถมศึกษาปีที่ 2">ประถมศึกษาปีที่ 2</option>
@@ -180,7 +180,7 @@
                         </div>
                         <div class="form-group col-6">
                             <label for="device-number"><i class="fa-solid fa-laptop"></i> หมายเลขเครื่อง Chromebook <span class="req">*</span></label>
-                            <input type="text" id="device-number" class="form-control" placeholder="เช่น CB-01 หรือ CB-01 ถึง CB-10" required>
+                            <input type="text" id="device-number" class="form-control" placeholder="เช่น CB-01 หรือ CB-01 ถึง CB-10">
                         </div>
                     </div>
 
@@ -191,7 +191,7 @@
 
                     <div class="form-group">
                         <label for="activity-type"><i class="fa-solid fa-tags"></i> ประเภทกิจกรรมหลัก <span class="req">*</span></label>
-                        <select id="activity-type" class="form-control" required>
+                        <select id="activity-type" class="form-control">
                             <option value="">-- เลือกประเภทกิจกรรม --</option>
                             <option value="ทำแบบทดสอบ/เก็บคะแนนออนไลน์ (Google Forms/Quizizz)">ทำแบบทดสอบ/เก็บคะแนนออนไลน์ (Google Forms/Quizizz)</option>
                             <option value="ค้นคว้าข้อมูลและจัดทำรายงาน/สไลด์ (Google Docs/Slides)">ค้นคว้าข้อมูลและจัดทำรายงาน/สไลด์ (Google Docs/Slides)</option>
@@ -210,7 +210,7 @@
 
                     <div class="form-group">
                         <label for="activity-detail"><i class="fa-solid fa-file-pen"></i> รายละเอียดกิจกรรมที่นำเครื่องไปใช้ <span class="req">*</span></label>
-                        <textarea id="activity-detail" class="form-control" rows="2" placeholder="เช่น นำเครื่อง CB-01 ถึง CB-15 ไปให้นักเรียนค้นคว้าเรื่อง ระบบสุริยะ และทำสไลด์นำเสนอ" required></textarea>
+                        <textarea id="activity-detail" class="form-control" rows="2" placeholder="เช่น นำเครื่อง CB-01 ถึง CB-15 ไปให้นักเรียนค้นคว้าเรื่อง ระบบสุริยะ และทำสไลด์นำเสนอ"></textarea>
                     </div>
 
                     <!-- Section 4: ผลลัพธ์ที่ได้จากการใช้ Chrome book -->
@@ -220,7 +220,7 @@
 
                     <div class="form-group">
                         <label for="learning-outcome"><i class="fa-solid fa-award"></i> ผลลัพธ์ที่ได้จากการใช้ Chrome book <span class="req">*</span></label>
-                        <textarea id="learning-outcome" class="form-control" rows="3" placeholder="เช่น นักเรียนเข้าใจเนื้อหาผ่านสื่อดิจิทัล สามารถค้นคว้าข้อมูลและทำแบบฝึกหัดได้เสร็จสมบูรณ์ทุกคน" required></textarea>
+                        <textarea id="learning-outcome" class="form-control" rows="3" placeholder="เช่น นักเรียนเข้าใจเนื้อหาผ่านสื่อดิจิทัล สามารถค้นคว้าข้อมูลและทำแบบฝึกหัดได้เสร็จสมบูรณ์ทุกคน"></textarea>
                     </div>
 
                     <div class="form-group">
@@ -242,7 +242,7 @@
                     </div>
 
                     <div class="form-actions">
-                        <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-submit">
+                        <button type="button" class="btn btn-primary btn-block btn-lg" id="btn-submit">
                             <i class="fa-solid fa-paper-plane"></i> บันทึกข้อมูลการใช้งาน
                         </button>
                     </div>
@@ -277,10 +277,10 @@
                     <h4><i class="fa-solid fa-file-export"></i> ส่งออกและจัดเก็บข้อมูล</h4>
                     <p>ดาวน์โหลดรายงานไปใช้งานต่อในรูปแบบ Excel / CSV หรือสำรองข้อมูล</p>
                     <div class="export-btn-group">
-                        <button class="btn btn-emerald btn-sm" id="btn-export-csv">
+                        <button class="btn btn-emerald btn-sm" id="btn-export-csv" type="button">
                             <i class="fa-solid fa-file-csv"></i> Export CSV (Excel)
                         </button>
-                        <button class="btn btn-purple btn-sm" id="btn-export-json">
+                        <button class="btn btn-purple btn-sm" id="btn-export-json" type="button">
                             <i class="fa-solid fa-file-code"></i> สำรอง JSON
                         </button>
                     </div>
@@ -350,13 +350,13 @@
         <div class="modal-card">
             <div class="modal-header">
                 <h4><i class="fa-solid fa-circle-info"></i> รายละเอียดบันทึกการใช้งาน Chromebook</h4>
-                <button class="btn-close-modal" id="btn-close-modal">&times;</button>
+                <button class="btn-close-modal" id="btn-close-modal" type="button">&times;</button>
             </div>
             <div class="modal-body" id="modal-body-content">
                 <!-- Content inserted by JS -->
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary" id="btn-modal-close-action">ปิดหน้าต่าง</button>
+                <button class="btn btn-secondary" id="btn-modal-close-action" type="button">ปิดหน้าต่าง</button>
             </div>
         </div>
     </div>
@@ -371,7 +371,7 @@
     <!-- Toast Notification -->
     <div class="toast-container" id="toast-container"></div>
 
-    <!-- Custom JavaScript -->
-    <script src="app.js"></script>
+    <!-- Custom JavaScript with Cache Bashing Version -->
+    <script src="app.js?v=20260813_5"></script>
 </body>
 </html>

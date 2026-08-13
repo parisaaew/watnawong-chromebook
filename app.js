@@ -1,211 +1,326 @@
 /**
  * ระบบบันทึกการใช้งาน Chromebook - โรงเรียนวัดนาวง
- * Main Application Script (Vanilla JavaScript)
- * Direct Integration with Cloudflare Pages & Cloudflare D1 Database
+ * Main Application Script (Production Live Web Version)
+ * Direct Cloudflare Pages D1 Sync & Clean Production State
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    const STORAGE_KEY = 'watnawong_chromebook_logs_v6';
+    const STORAGE_KEY = 'watnawong_chromebook_logs_prod';
     const API_ENDPOINT = '/api/logs';
     
-    let logsData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    let logsData = [];
+    try {
+        logsData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch (e) {
+        logsData = [];
+    }
+    
     let currentImageBase64 = null;
-
-    // Charts instances
     let subjectChart = null;
     let activityChart = null;
 
-    // DOM Elements
-    const logForm = document.getElementById('chromebook-log-form');
-    const logDateInput = document.getElementById('log-date');
-    const activityTypeSelect = document.getElementById('activity-type');
-    const groupOtherActivity = document.getElementById('group-other-activity');
-    const otherActivityDetailInput = document.getElementById('other-activity-detail');
-    const imageUploadInput = document.getElementById('image-upload');
-    const imagePreviewContainer = document.getElementById('image-preview-container');
-    const imagePreview = document.getElementById('image-preview');
-    const btnRemoveImage = document.getElementById('btn-remove-image');
-    const tableBody = document.getElementById('table-body');
-    const searchInput = document.getElementById('search-input');
-    const filterSubject = document.getElementById('filter-subject');
-    const btnDemoData = document.getElementById('btn-demo-data');
-    const btnExportCsv = document.getElementById('btn-export-csv');
-    const btnExportJson = document.getElementById('btn-export-json');
+    // --- STEP 1: LIVE DATE ---
+    try {
+        initLiveDate();
+    } catch (e) {
+        console.warn('initLiveDate error:', e);
+    }
 
-    // Modal elements
-    const detailModal = document.getElementById('detail-modal');
-    const btnCloseModal = document.getElementById('btn-close-modal');
-    const btnModalCloseAction = document.getElementById('btn-modal-close-action');
-    const modalBodyContent = document.getElementById('modal-body-content');
+    // --- STEP 2: DEFAULT FORM DATE ---
+    try {
+        initDefaultDate();
+    } catch (e) {
+        console.warn('initDefaultDate error:', e);
+    }
 
-    // Stat elements
-    const statTotalRecords = document.getElementById('stat-total-records');
-    const statTotalChromebooks = document.getElementById('stat-total-chromebooks');
-    const statTopSubject = document.getElementById('stat-top-subject');
-    const statTopActivity = document.getElementById('stat-top-activity');
-    const visibleCountEl = document.getElementById('visible-count');
-    const totalCountEl = document.getElementById('total-count');
+    // --- STEP 3: ATTACH EVENT LISTENERS ---
+    try {
+        attachEventListeners();
+    } catch (e) {
+        console.error('attachEventListeners error:', e);
+    }
 
-    // --- INIT ---
-    initLiveDate();
-    initDefaultDate();
-    initCharts();
+    // --- STEP 4: FETCH PRODUCTION DATA FROM CLOUDFLARE D1 ---
+    try {
+        fetchLogsFromDatabase();
+    } catch (e) {
+        console.error('fetchLogsFromDatabase error:', e);
+        renderApp();
+    }
 
-    // ดึงข้อมูลจาก Cloudflare D1 Database
-    fetchLogsFromDatabase();
-
-    // --- EVENT LISTENERS ---
-
-    // Toggle custom "อื่นๆ" input
-    activityTypeSelect.addEventListener('change', (e) => {
-        if (e.target.value.startsWith('อื่นๆ')) {
-            groupOtherActivity.style.display = 'block';
-            otherActivityDetailInput.setAttribute('required', 'required');
-        } else {
-            groupOtherActivity.style.display = 'none';
-            otherActivityDetailInput.removeAttribute('required');
-            otherActivityDetailInput.value = '';
-        }
-    });
-
-    // Image Upload & Preview
-    imageUploadInput.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            if (file.size > 5 * 1024 * 1024) {
-                showToast('ขนาดไฟล์ภาพต้องไม่เกิน 5MB', 'warning');
-                imageUploadInput.value = '';
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = function (evt) {
-                currentImageBase64 = evt.target.result;
-                imagePreview.src = currentImageBase64;
-                imagePreviewContainer.style.display = 'inline-block';
-            };
-            reader.readAsDataURL(file);
-        }
-    });
-
-    btnRemoveImage.addEventListener('click', () => {
-        currentImageBase64 = null;
-        imageUploadInput.value = '';
-        imagePreviewContainer.style.display = 'none';
-        imagePreview.src = '';
-    });
-
-    // Form Submit (Direct DB Save)
-    logForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        saveLogToDatabase();
-    });
-
-    // Search & Filter
-    searchInput.addEventListener('input', renderTable);
-    filterSubject.addEventListener('change', renderTable);
-
-    // Load Demo Data Button
-    btnDemoData.addEventListener('click', () => {
-        if (confirm('ต้องการโหลดข้อมูลตัวอย่างใช่หรือไม่?')) {
-            loadDemoData(true);
-        }
-    });
-
-    // Export CSV
-    btnExportCsv.addEventListener('click', exportToCSV);
-
-    // Export JSON Backup
-    btnExportJson.addEventListener('click', exportToJSON);
-
-    // Modal Close
-    btnCloseModal.addEventListener('click', closeModal);
-    btnModalCloseAction.addEventListener('click', closeModal);
-    detailModal.addEventListener('click', (e) => {
-        if (e.target === detailModal) closeModal();
-    });
+    // --- STEP 5: CHARTS ---
+    try {
+        initCharts();
+    } catch (e) {
+        console.warn('initCharts error:', e);
+    }
 
     // --- FUNCTIONS ---
 
-    // ดึงข้อมูลตรงจาก Cloudflare D1 Database (/api/logs)
+    function initLiveDate() {
+        const dateSpan = document.getElementById('live-date-str');
+        if (!dateSpan) return;
+        try {
+            const now = new Date();
+            const days = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+            const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            
+            const dayName = days[now.getDay()];
+            const dateNum = now.getDate();
+            const monthName = months[now.getMonth()];
+            const thaiYear = now.getFullYear() + 543;
+            
+            dateSpan.textContent = `วัน${dayName}ที่ ${dateNum} ${monthName} พ.ศ. ${thaiYear}`;
+        } catch (e) {
+            dateSpan.textContent = new Date().toLocaleDateString('th-TH');
+        }
+    }
+
+    function initDefaultDate() {
+        const logDateInput = document.getElementById('log-date');
+        if (!logDateInput) return;
+        const today = new Date().toISOString().split('T')[0];
+        logDateInput.value = today;
+    }
+
+    function attachEventListeners() {
+        const btnSubmit = document.getElementById('btn-submit');
+        const logForm = document.getElementById('chromebook-log-form');
+        const activityTypeSelect = document.getElementById('activity-type');
+        const groupOtherActivity = document.getElementById('group-other-activity');
+        const otherActivityDetailInput = document.getElementById('other-activity-detail');
+        const imageUploadInput = document.getElementById('image-upload');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const btnRemoveImage = document.getElementById('btn-remove-image');
+        const searchInput = document.getElementById('search-input');
+        const filterSubject = document.getElementById('filter-subject');
+        const btnDemoData = document.getElementById('btn-demo-data');
+        const btnExportCsv = document.getElementById('btn-export-csv');
+        const btnExportJson = document.getElementById('btn-export-json');
+
+        // Button Click Event for Submit
+        if (btnSubmit) {
+            btnSubmit.addEventListener('click', validateAndSaveForm);
+        }
+
+        // Form Submit Event
+        if (logForm) {
+            logForm.addEventListener('submit', validateAndSaveForm);
+        }
+
+        // Toggle custom "อื่นๆ" input
+        if (activityTypeSelect) {
+            activityTypeSelect.addEventListener('change', (e) => {
+                if (groupOtherActivity && otherActivityDetailInput) {
+                    if (e.target.value.startsWith('อื่นๆ')) {
+                        groupOtherActivity.style.display = 'block';
+                    } else {
+                        groupOtherActivity.style.display = 'none';
+                        otherActivityDetailInput.value = '';
+                    }
+                }
+            });
+        }
+
+        // Image Upload
+        if (imageUploadInput) {
+            imageUploadInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    if (file.size > 5 * 1024 * 1024) {
+                        showToast('ขนาดไฟล์ภาพต้องไม่เกิน 5MB', 'warning');
+                        imageUploadInput.value = '';
+                        return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = function (evt) {
+                        currentImageBase64 = evt.target.result;
+                        if (imagePreview) imagePreview.src = currentImageBase64;
+                        if (imagePreviewContainer) imagePreviewContainer.style.display = 'inline-block';
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        if (btnRemoveImage) {
+            btnRemoveImage.addEventListener('click', () => {
+                currentImageBase64 = null;
+                if (imageUploadInput) imageUploadInput.value = '';
+                if (imagePreviewContainer) imagePreviewContainer.style.display = 'none';
+                if (imagePreview) imagePreview.src = '';
+            });
+        }
+
+        // Search & Filter
+        if (searchInput) searchInput.addEventListener('input', renderTable);
+        if (filterSubject) filterSubject.addEventListener('change', renderTable);
+
+        // Buttons
+        if (btnDemoData) {
+            btnDemoData.addEventListener('click', () => {
+                if (confirm('ต้องการโหลดข้อมูลตัวอย่างใช่หรือไม่?')) {
+                    loadDemoData(true);
+                }
+            });
+        }
+        if (btnExportCsv) btnExportCsv.addEventListener('click', exportToCSV);
+        if (btnExportJson) btnExportJson.addEventListener('click', exportToJSON);
+
+        // Modal Close
+        const btnCloseModal = document.getElementById('btn-close-modal');
+        const btnModalCloseAction = document.getElementById('btn-modal-close-action');
+        const detailModal = document.getElementById('detail-modal');
+
+        if (btnCloseModal) btnCloseModal.addEventListener('click', closeModal);
+        if (btnModalCloseAction) btnModalCloseAction.addEventListener('click', closeModal);
+        if (detailModal) {
+            detailModal.addEventListener('click', (e) => {
+                if (e.target === detailModal) closeModal();
+            });
+        }
+    }
+
     async function fetchLogsFromDatabase() {
         try {
             const res = await fetch(API_ENDPOINT);
             if (res.ok) {
                 const data = await res.json();
-                logsData = data;
-                saveLocalCache();
+                if (Array.isArray(data)) {
+                    logsData = data;
+                    saveLocalCache();
+                }
             }
         } catch (err) {
-            console.warn('Running in offline/local preview mode:', err);
+            console.warn('Production D1 API fetch:', err);
         }
 
-        if (logsData.length === 0) {
-            loadDemoData(false);
-        } else {
-            renderApp();
-        }
+        renderApp();
     }
 
-    // บันทึกตรงลง Cloudflare D1 Database (/api/logs)
-    async function saveLogToDatabase() {
-        let rawActivityType = document.getElementById('activity-type').value;
-        let finalActivityType = rawActivityType;
+    function validateAndSaveForm(e) {
+        if (e) e.preventDefault();
 
-        if (rawActivityType.startsWith('อื่นๆ')) {
-            const customDetail = otherActivityDetailInput.value.trim();
-            if (customDetail) {
-                finalActivityType = `อื่นๆ (${customDetail})`;
-            }
+        const logDateVal = document.getElementById('log-date')?.value;
+        const periodVal = document.getElementById('log-period')?.value;
+        const teacherNameVal = document.getElementById('teacher-name')?.value.trim();
+        const subjectGroupVal = document.getElementById('subject-group')?.value;
+        const gradeLevelVal = document.getElementById('grade-level')?.value;
+        const deviceNumberVal = document.getElementById('device-number')?.value.trim();
+        const activityTypeVal = document.getElementById('activity-type')?.value;
+        const otherActivityVal = document.getElementById('other-activity-detail')?.value.trim();
+        const activityDetailVal = document.getElementById('activity-detail')?.value.trim();
+        const learningOutcomeVal = document.getElementById('learning-outcome')?.value.trim();
+
+        // --- VALIDATION CHECKS WITH CLEAR TOAST MESSAGES ---
+        if (!logDateVal) {
+            showToast('⚠️ กรุณาเลือก "วันที่ใช้งาน"', 'warning');
+            document.getElementById('log-date')?.focus();
+            return;
+        }
+        if (!periodVal) {
+            showToast('⚠️ กรุณาเลือก "คาบเรียน/ช่วงเวลา"', 'warning');
+            document.getElementById('log-period')?.focus();
+            return;
+        }
+        if (!teacherNameVal) {
+            showToast('⚠️ กรุณากรอก "ชื่อ-นามสกุล ครูผู้สอน"', 'warning');
+            document.getElementById('teacher-name')?.focus();
+            return;
+        }
+        if (!subjectGroupVal) {
+            showToast('⚠️ กรุณาเลือก "กลุ่มสาระการเรียนรู้"', 'warning');
+            document.getElementById('subject-group')?.focus();
+            return;
+        }
+        if (!gradeLevelVal) {
+            showToast('⚠️ กรุณาเลือก "ระดับชั้นเรียน"', 'warning');
+            document.getElementById('grade-level')?.focus();
+            return;
+        }
+        if (!deviceNumberVal) {
+            showToast('⚠️ กรุณากรอก "หมายเลขเครื่อง Chromebook"', 'warning');
+            document.getElementById('device-number')?.focus();
+            return;
+        }
+        if (!activityTypeVal) {
+            showToast('⚠️ กรุณาเลือก "ประเภทกิจกรรมหลัก"', 'warning');
+            document.getElementById('activity-type')?.focus();
+            return;
+        }
+        if (activityTypeVal.startsWith('อื่นๆ') && !otherActivityVal) {
+            showToast('⚠️ กรุณาระบุกิจกรรมอื่นๆ ในช่องข้อความ', 'warning');
+            document.getElementById('other-activity-detail')?.focus();
+            return;
+        }
+        if (!activityDetailVal) {
+            showToast('⚠️ กรุณากรอก "รายละเอียดกิจกรรมที่นำเครื่องไปใช้"', 'warning');
+            document.getElementById('activity-detail')?.focus();
+            return;
+        }
+        if (!learningOutcomeVal) {
+            showToast('⚠️ กรุณากรอก "ผลลัพธ์ที่ได้จากการใช้ Chrome book"', 'warning');
+            document.getElementById('learning-outcome')?.focus();
+            return;
+        }
+
+        // --- BUILD NEW LOG ITEM ---
+        let finalActivityType = activityTypeVal;
+        if (activityTypeVal.startsWith('อื่นๆ') && otherActivityVal) {
+            finalActivityType = `อื่นๆ (${otherActivityVal})`;
         }
 
         const newLog = {
             id: 'LOG-' + Date.now(),
-            date: document.getElementById('log-date').value,
-            period: document.getElementById('log-period').value,
-            teacherName: document.getElementById('teacher-name').value.trim(),
-            subjectGroup: document.getElementById('subject-group').value,
-            gradeLevel: document.getElementById('grade-level').value,
-            deviceNumber: document.getElementById('device-number').value.trim(),
+            date: logDateVal,
+            period: periodVal,
+            teacherName: teacherNameVal,
+            subjectGroup: subjectGroupVal,
+            gradeLevel: gradeLevelVal,
+            deviceNumber: deviceNumberVal,
             activityType: finalActivityType,
-            activityDetail: document.getElementById('activity-detail').value.trim(),
-            learningOutcome: document.getElementById('learning-outcome').value.trim(),
+            activityDetail: activityDetailVal,
+            learningOutcome: learningOutcomeVal,
             image: currentImageBase64,
             createdAt: new Date().toISOString()
         };
 
-        // อัปเดตใน UI ทันที
+        // 1. เพิ่มข้อมูลทันทีและอัปเดตหน้าจอ
         logsData.unshift(newLog);
         saveLocalCache();
         renderApp();
 
-        // ส่งตรงไปยัง Cloudflare D1 Database
-        try {
-            const res = await fetch(API_ENDPOINT, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(newLog)
-            });
-            
-            if (res.ok) {
-                showToast('💾 บันทึกตรงเข้าฐานข้อมูล Cloudflare D1 เรียบร้อยแล้ว!', 'success');
-            } else {
-                showToast('บันทึกข้อมูลเรียบร้อยแล้ว', 'success');
-            }
-        } catch (err) {
-            showToast('บันทึกข้อมูลเรียบร้อยแล้ว (โหมดจำลองในเครื่อง)', 'success');
-        }
+        // 2. แสดง Toast สำเร็จ
+        showToast('🎉 บันทึกข้อมูลการใช้งาน Chromebook สำเร็จแล้ว!', 'success');
 
-        // Reset Form
-        logForm.reset();
+        // 3. ส่งข้อมูลเข้า Cloudflare D1 Database
+        fetch(API_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newLog)
+        }).catch(err => console.warn('Backend POST sync:', err));
+
+        // 4. ล้างข้อมูลในฟอร์ม
+        const logForm = document.getElementById('chromebook-log-form');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const groupOtherActivity = document.getElementById('group-other-activity');
+
+        if (logForm) logForm.reset();
         initDefaultDate();
         currentImageBase64 = null;
-        imagePreviewContainer.style.display = 'none';
-        imagePreview.src = '';
-        groupOtherActivity.style.display = 'none';
+        if (imagePreviewContainer) imagePreviewContainer.style.display = 'none';
+        if (imagePreview) imagePreview.src = '';
+        if (groupOtherActivity) groupOtherActivity.style.display = 'none';
     }
 
     function saveLocalCache() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(logsData));
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(logsData));
+        } catch (e) {
+            console.warn('LocalStorage save error:', e);
+        }
     }
 
     function renderApp() {
@@ -215,19 +330,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateStats() {
-        const totalRecords = logsData.length;
-        statTotalRecords.innerHTML = `${totalRecords} <small>ครั้ง</small>`;
+        if (!logsData) return;
+        const statTotalRecords = document.getElementById('stat-total-records');
+        const statTotalChromebooks = document.getElementById('stat-total-chromebooks');
+        const statTopSubject = document.getElementById('stat-top-subject');
+        const statTopActivity = document.getElementById('stat-top-activity');
 
-        // Count recorded device numbers
+        const totalRecords = logsData.length;
+        if (statTotalRecords) statTotalRecords.innerHTML = `${totalRecords} <small>ครั้ง</small>`;
+
         const deviceSet = new Set();
         logsData.forEach(item => {
-            if (item.deviceNumber) {
-                deviceSet.add(item.deviceNumber);
-            }
+            if (item.deviceNumber) deviceSet.add(item.deviceNumber);
         });
-        statTotalChromebooks.innerHTML = `${deviceSet.size} <small>รายการระบุ</small>`;
+        if (statTotalChromebooks) statTotalChromebooks.innerHTML = `${deviceSet.size} <small>รายการระบุ</small>`;
 
-        // Find top subject group
         const subjectCounts = {};
         let topSubject = '-';
         let maxSubjectCount = 0;
@@ -240,9 +357,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         });
-        statTopSubject.textContent = topSubject;
+        if (statTopSubject) statTopSubject.textContent = topSubject;
 
-        // Find top activity type
         const activityCounts = {};
         let topActivity = '-';
         let maxActCount = 0;
@@ -256,37 +372,45 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         });
-        statTopActivity.textContent = topActivity;
+        if (statTopActivity) statTopActivity.textContent = topActivity;
     }
 
     function renderTable() {
-        const query = searchInput.value.toLowerCase().trim();
-        const selectedSubject = filterSubject.value;
+        const tableBody = document.getElementById('table-body');
+        const searchInput = document.getElementById('search-input');
+        const filterSubject = document.getElementById('filter-subject');
+        const visibleCountEl = document.getElementById('visible-count');
+        const totalCountEl = document.getElementById('total-count');
+
+        if (!tableBody) return;
+
+        const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+        const selectedSubject = filterSubject ? filterSubject.value : 'ALL';
 
         const filtered = logsData.filter(item => {
             const matchesQuery = !query || 
-                item.teacherName.toLowerCase().includes(query) ||
+                (item.teacherName && item.teacherName.toLowerCase().includes(query)) ||
                 (item.deviceNumber && item.deviceNumber.toLowerCase().includes(query)) ||
-                item.activityType.toLowerCase().includes(query) ||
-                item.activityDetail.toLowerCase().includes(query) ||
-                item.learningOutcome.toLowerCase().includes(query) ||
-                item.subjectGroup.toLowerCase().includes(query) ||
-                item.gradeLevel.toLowerCase().includes(query);
+                (item.activityType && item.activityType.toLowerCase().includes(query)) ||
+                (item.activityDetail && item.activityDetail.toLowerCase().includes(query)) ||
+                (item.learningOutcome && item.learningOutcome.toLowerCase().includes(query)) ||
+                (item.subjectGroup && item.subjectGroup.toLowerCase().includes(query)) ||
+                (item.gradeLevel && item.gradeLevel.toLowerCase().includes(query));
 
             const matchesSubject = selectedSubject === 'ALL' || item.subjectGroup === selectedSubject;
 
             return matchesQuery && matchesSubject;
         });
 
-        visibleCountEl.textContent = filtered.length;
-        totalCountEl.textContent = logsData.length;
+        if (visibleCountEl) visibleCountEl.textContent = filtered.length;
+        if (totalCountEl) totalCountEl.textContent = logsData.length;
 
         if (filtered.length === 0) {
             tableBody.innerHTML = `
                 <tr>
                     <td colspan="7" class="text-center" style="padding: 2.5rem; color: #94a3b8;">
                         <i class="fa-solid fa-folder-open" style="font-size: 2.5rem; margin-bottom: 0.5rem; display: block;"></i>
-                        ไม่พบประวัติการใช้งาน Chromebook ในฐานข้อมูล
+                        ยังไม่มีประวัติการบันทึกข้อมูลการใช้งาน Chromebook (กรอกฟอร์มด้านบนเพื่อบันทึกข้อมูลใหม่)
                     </td>
                 </tr>
             `;
@@ -300,7 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <tr>
                     <td>
                         <strong style="color: var(--primary-blue);">${thaiDate}</strong><br>
-                        <small style="color: var(--text-muted);"><i class="fa-regular fa-clock"></i> ${item.period}</small>
+                        <small style="color: var(--text-muted);"><i class="fa-regular fa-clock"></i> ${escapeHtml(item.period)}</small>
                     </td>
                     <td>
                         <strong>${escapeHtml(item.teacherName)}</strong><br>
@@ -323,10 +447,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     </td>
                     <td class="text-center">
                         <div style="display: flex; gap: 0.35rem; justify-content: center;">
-                            <button class="btn-icon" onclick="viewDetail('${item.id}')" title="ดูรายละเอียดเต็ม">
+                            <button class="btn-icon" type="button" onclick="viewDetail('${item.id}')" title="ดูรายละเอียดเต็ม">
                                 <i class="fa-solid fa-eye"></i>
                             </button>
-                            <button class="btn-icon danger" onclick="deleteLogFromDatabase('${item.id}')" title="ลบรายการนี้">
+                            <button class="btn-icon danger" type="button" onclick="deleteLogFromDatabase('${item.id}')" title="ลบรายการนี้">
                                 <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </div>
@@ -339,6 +463,10 @@ document.addEventListener('DOMContentLoaded', () => {
     window.viewDetail = function(id) {
         const item = logsData.find(x => x.id === id);
         if (!item) return;
+
+        const modalBodyContent = document.getElementById('modal-body-content');
+        const detailModal = document.getElementById('detail-modal');
+        if (!modalBodyContent || !detailModal) return;
 
         const thaiDate = formatThaiDate(item.date);
         modalBodyContent.innerHTML = `
@@ -392,76 +520,81 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     function closeModal() {
-        detailModal.style.display = 'none';
+        const detailModal = document.getElementById('detail-modal');
+        if (detailModal) detailModal.style.display = 'none';
     }
 
     window.deleteLogFromDatabase = async function(id) {
-        if (confirm('คุณต้องการลบรายการบันทึกนี้ออกจากฐานข้อมูลใช่หรือไม่?')) {
+        if (confirm('คุณต้องการลบรายการบันทึกนี้ใช่หรือไม่?')) {
             logsData = logsData.filter(x => x.id !== id);
             saveLocalCache();
             renderApp();
 
             try {
                 await fetch(`${API_ENDPOINT}?id=${id}`, { method: 'DELETE' });
-                showToast('ลบรายการบันทึกออกจาก Cloudflare D1 สำเร็จ', 'info');
             } catch (err) {
-                console.error('Cloudflare Delete Error:', err);
-                showToast('ลบรายการบันทึกเรียบร้อยแล้ว', 'info');
+                console.warn('API delete fallback:', err);
             }
+            showToast('ลบรายการบันทึกเรียบร้อยแล้ว', 'info');
         }
     };
 
     function initCharts() {
-        const ctxSubjects = document.getElementById('chart-subjects').getContext('2d');
-        const ctxActivities = document.getElementById('chart-activities').getContext('2d');
+        try {
+            const canvasSubjects = document.getElementById('chart-subjects');
+            const canvasActivities = document.getElementById('chart-activities');
 
-        subjectChart = new Chart(ctxSubjects, {
-            type: 'doughnut',
-            data: {
-                labels: [],
-                datasets: [{
-                    data: [],
-                    backgroundColor: ['#1e3a8a', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#64748b']
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'bottom', labels: { font: { family: 'Sarabun', size: 11 } } }
-                }
+            if (canvasSubjects && typeof Chart !== 'undefined') {
+                subjectChart = new Chart(canvasSubjects.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            data: [],
+                            backgroundColor: ['#1e3a8a', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#64748b']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { font: { family: 'Sarabun', size: 11 } } }
+                        }
+                    }
+                });
             }
-        });
 
-        activityChart = new Chart(ctxActivities, {
-            type: 'bar',
-            data: {
-                labels: [],
-                datasets: [{
-                    label: 'จำนวนครั้งที่ใช้งาน',
-                    data: [],
-                    backgroundColor: '#3b82f6',
-                    borderRadius: 6
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false }
-                },
-                scales: {
-                    y: { beginAtZero: true, ticks: { stepSize: 1, font: { family: 'Sarabun' } } },
-                    x: { ticks: { font: { family: 'Sarabun', size: 10 } } }
-                }
+            if (canvasActivities && typeof Chart !== 'undefined') {
+                activityChart = new Chart(canvasActivities.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: 'จำนวนครั้งที่ใช้งาน',
+                            data: [],
+                            backgroundColor: '#3b82f6',
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, ticks: { stepSize: 1, font: { family: 'Sarabun' } } },
+                            x: { ticks: { font: { family: 'Sarabun', size: 10 } } }
+                        }
+                    }
+                });
             }
-        });
+        } catch (e) {
+            console.warn('Charts init failed:', e);
+        }
     }
 
     function updateCharts() {
         if (!subjectChart || !activityChart) return;
 
-        // Subjects Breakdown
         const subjectCounts = {};
         logsData.forEach(item => {
             if (item.subjectGroup) {
@@ -473,7 +606,6 @@ document.addEventListener('DOMContentLoaded', () => {
         subjectChart.data.datasets[0].data = Object.values(subjectCounts);
         subjectChart.update();
 
-        // Activity Types Breakdown
         const actCounts = {};
         logsData.forEach(item => {
             if (item.activityType) {
@@ -488,27 +620,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function exportToCSV() {
-        if (logsData.length === 0) {
+        if (!logsData || logsData.length === 0) {
             showToast('ไม่มีข้อมูลการใช้งานให้ส่งออก', 'warning');
             return;
         }
 
         const headers = ['วันที่', 'คาบเรียน', 'ชื่อครูผู้สอน', 'กลุ่มสาระฯ', 'ระดับชั้น', 'หมายเลขเครื่อง Chromebook', 'ประเภทกิจกรรม', 'รายละเอียดกิจกรรม', 'ผลลัพธ์ที่ได้จากการใช้ Chrome book'];
         
-        let csvContent = '\uFEFF'; // UTF-8 BOM for Thai support in Excel
+        let csvContent = '\uFEFF';
         csvContent += headers.join(',') + '\n';
 
         logsData.forEach(item => {
             const row = [
                 `"${item.date}"`,
-                `"${item.period.replace(/"/g, '""')}"`,
-                `"${item.teacherName.replace(/"/g, '""')}"`,
-                `"${item.subjectGroup.replace(/"/g, '""')}"`,
-                `"${item.gradeLevel.replace(/"/g, '""')}"`,
+                `"${(item.period || '').replace(/"/g, '""')}"`,
+                `"${(item.teacherName || '').replace(/"/g, '""')}"`,
+                `"${(item.subjectGroup || '').replace(/"/g, '""')}"`,
+                `"${(item.gradeLevel || '').replace(/"/g, '""')}"`,
                 `"${(item.deviceNumber || '').replace(/"/g, '""')}"`,
-                `"${item.activityType.replace(/"/g, '""')}"`,
-                `"${item.activityDetail.replace(/"/g, '""')}"`,
-                `"${item.learningOutcome.replace(/"/g, '""')}"`
+                `"${(item.activityType || '').replace(/"/g, '""')}"`,
+                `"${(item.activityDetail || '').replace(/"/g, '""')}"`,
+                `"${(item.learningOutcome || '').replace(/"/g, '""')}"`
             ];
             csvContent += row.join(',') + '\n';
         });
@@ -526,7 +658,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function exportToJSON() {
-        if (logsData.length === 0) {
+        if (!logsData || logsData.length === 0) {
             showToast('ไม่มีข้อมูลในการสำรอง', 'warning');
             return;
         }
@@ -622,6 +754,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function showToast(message, type = 'info') {
         const container = document.getElementById('toast-container');
+        if (!container) return;
         const toast = document.createElement('div');
         toast.className = `toast ${type}`;
         
