@@ -4,7 +4,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    const STORAGE_KEY = 'watnawong_chromebook_logs_v11';
+    const STORAGE_KEY = 'watnawong_chromebook_logs_v12';
     const API_ENDPOINT = '/api/logs';
     
     let logsData = [];
@@ -198,7 +198,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const deviceNumberVal = document.getElementById('device-number')?.value.trim();
         const activityTypeVal = document.getElementById('activity-type')?.value;
         const otherActivityVal = document.getElementById('other-activity-detail')?.value.trim();
-        const activityDetailVal = document.getElementById('activity-detail')?.value.trim();
         const learningOutcomeVal = document.getElementById('learning-outcome')?.value.trim();
 
         // --- VALIDATION CHECKS ---
@@ -242,11 +241,6 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('other-activity-detail')?.focus();
             return;
         }
-        if (!activityDetailVal) {
-            showToast('⚠️ กรุณากรอก "รายละเอียดกิจกรรมที่นำเครื่องไปใช้"', 'warning');
-            document.getElementById('activity-detail')?.focus();
-            return;
-        }
         if (!learningOutcomeVal) {
             showToast('⚠️ กรุณากรอก "ผลลัพธ์ที่ได้จากการใช้ Chrome book"', 'warning');
             document.getElementById('learning-outcome')?.focus();
@@ -267,7 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
             gradeLevel: gradeLevelVal,
             deviceNumber: deviceNumberVal,
             activityType: finalActivityType,
-            activityDetail: activityDetailVal,
+            activityDetail: finalActivityType,
             learningOutcome: learningOutcomeVal,
             image: currentImageBase64,
             createdAt: new Date().toISOString()
@@ -388,7 +382,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 (item.teacherName && item.teacherName.toLowerCase().includes(query)) ||
                 (item.deviceNumber && item.deviceNumber.toLowerCase().includes(query)) ||
                 (item.activityType && item.activityType.toLowerCase().includes(query)) ||
-                (item.activityDetail && item.activityDetail.toLowerCase().includes(query)) ||
                 (item.learningOutcome && item.learningOutcome.toLowerCase().includes(query)) ||
                 (item.subjectGroup && item.subjectGroup.toLowerCase().includes(query)) ||
                 (item.gradeLevel && item.gradeLevel.toLowerCase().includes(query));
@@ -430,11 +423,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td>
                         <span class="badge badge-amber" style="font-size: 0.85rem;"><i class="fa-solid fa-laptop"></i> ${escapeHtml(item.deviceNumber)}</span>
                     </td>
-                    <td style="max-width: 220px;">
-                        <div style="font-weight: 500; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(item.activityDetail)}">
-                            ${escapeHtml(item.activityDetail)}
+                    <td style="max-width: 240px;">
+                        <div style="font-weight: 500; font-size: 0.85rem;" title="${escapeHtml(item.activityType)}">
+                            ${escapeHtml(item.activityType)}
                         </div>
-                        <small style="color: var(--text-muted);">${escapeHtml(item.activityType)}</small>
                     </td>
                     <td style="max-width: 240px;">
                         <div style="font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${escapeHtml(item.learningOutcome)}">
@@ -492,11 +484,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 0.85rem 0;">
             <div class="detail-row">
-                <div class="detail-label">เอาไปใช้ทำอะไร (วัตถุประสงค์และกิจกรรม)</div>
+                <div class="detail-label">เอาไปใช้ทำอะไร (ประเภทกิจกรรมหลัก)</div>
                 <div class="detail-value"><strong>${escapeHtml(item.activityType)}</strong></div>
-                <div style="background: #f8fafc; padding: 0.65rem; border-radius: 8px; margin-top: 0.35rem; font-size: 0.9rem;">
-                    ${escapeHtml(item.activityDetail)}
-                </div>
             </div>
             <div class="detail-row">
                 <div class="detail-label">📊 ผลลัพธ์ที่ได้จากการใช้ Chrome book</div>
@@ -620,7 +609,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const headers = ['วันที่', 'คาบเรียน', 'ชื่อครูผู้สอน', 'กลุ่มสาระฯ', 'ระดับชั้น', 'หมายเลขเครื่อง Chromebook', 'ประเภทกิจกรรม', 'รายละเอียดกิจกรรม', 'ผลลัพธ์ที่ได้จากการใช้ Chrome book'];
+        const headers = ['วันที่', 'คาบเรียน', 'ชื่อครูผู้สอน', 'กลุ่มสาระฯ', 'ระดับชั้น', 'หมายเลขเครื่อง Chromebook', 'ประเภทกิจกรรม', 'ผลลัพธ์ที่ได้จากการใช้ Chrome book'];
         
         let csvContent = '\uFEFF';
         csvContent += headers.join(',') + '\n';
@@ -634,7 +623,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 `"${(item.gradeLevel || '').replace(/"/g, '""')}"`,
                 `"${(item.deviceNumber || '').replace(/"/g, '""')}"`,
                 `"${(item.activityType || '').replace(/"/g, '""')}"`,
-                `"${(item.activityDetail || '').replace(/"/g, '""')}"`,
                 `"${(item.learningOutcome || '').replace(/"/g, '""')}"`
             ];
             csvContent += row.join(',') + '\n';
