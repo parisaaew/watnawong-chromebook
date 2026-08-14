@@ -18,7 +18,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="style.css?v=20260813_8">
+    <link rel="stylesheet" href="style.css?v=20260814_1">
 </head>
 <body>
 
@@ -37,6 +37,18 @@
             <div class="header-actions">
                 <div class="date-badge" id="current-date-badge">
                     <i class="fa-regular fa-calendar-days"></i> <span id="live-date-str">โรงเรียนวัดนาวง</span>
+                </div>
+                <!-- Admin Status / Login Controls -->
+                <div id="admin-controls-box">
+                    <button class="btn btn-outline-light btn-sm" id="btn-admin-login-trigger" type="button">
+                        <i class="fa-solid fa-user-shield"></i> เข้าสู่ระบบ Admin
+                    </button>
+                    <div id="admin-active-badge" style="display: none;">
+                        <span class="badge-admin"><i class="fa-solid fa-shield-halved"></i> ผู้ดูแลระบบ (Admin)</span>
+                        <button class="btn btn-sm btn-danger-soft" id="btn-admin-logout" type="button" title="ออกจากระบบ Admin">
+                            <i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -273,9 +285,9 @@
                     </div>
                 </div>
 
-                <!-- Quick Export Box -->
-                <div class="quick-export-card">
-                    <h4><i class="fa-solid fa-file-export"></i> ส่งออกรายงาน</h4>
+                <!-- Admin Only: Export Box -->
+                <div class="quick-export-card" id="admin-export-box" style="display: none;">
+                    <h4><i class="fa-solid fa-file-export"></i> ส่งออกรายงาน (ผู้ดูแลระบบ)</h4>
                     <p>ดาวน์โหลดรายงานสรุปประวัติการใช้งานในรูปแบบไฟล์ Excel (CSV)</p>
                     <div class="export-btn-group">
                         <button class="btn btn-emerald btn-block" id="btn-export-csv" type="button">
@@ -343,7 +355,7 @@
 
     </main>
 
-    <!-- Modal for Detailed View -->
+    <!-- Modal 1: Detailed View -->
     <div class="modal-backdrop" id="detail-modal" style="display: none;">
         <div class="modal-card">
             <div class="modal-header">
@@ -359,6 +371,138 @@
         </div>
     </div>
 
+    <!-- Modal 2: Admin Login Modal -->
+    <div class="modal-backdrop" id="admin-login-modal" style="display: none;">
+        <div class="modal-card modal-sm">
+            <div class="modal-header">
+                <h4><i class="fa-solid fa-shield-halved"></i> เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h4>
+                <button class="btn-close-modal" id="btn-close-login-modal" type="button">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
+                    กรุณากรอกรหัสผ่านเพื่อเข้าสู่ระบบผู้ดูแลระบบสำหรับการแก้ไขและลบข้อมูล
+                </p>
+                <div class="form-group">
+                    <label for="admin-password-input"><i class="fa-solid fa-key"></i> รหัสผ่านผู้ดูแลระบบ</label>
+                    <input type="password" id="admin-password-input" class="form-control" placeholder="กรอกรหัสผ่าน..." autocomplete="off">
+                    <small id="admin-login-error" class="text-danger" style="display: none; margin-top: 0.35rem; font-weight: 500;"></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-cancel-admin-login" type="button">ยกเลิก</button>
+                <button class="btn btn-primary" id="btn-submit-admin-login" type="button">
+                    <i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Admin Edit Log Modal -->
+    <div class="modal-backdrop" id="admin-edit-modal" style="display: none;">
+        <div class="modal-card modal-lg">
+            <div class="modal-header bg-amber">
+                <h4><i class="fa-solid fa-pen-to-square"></i> แก้ไขบันทึกการใช้งาน (สำหรับ Admin)</h4>
+                <button class="btn-close-modal" id="btn-close-edit-modal" type="button">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="admin-edit-form" onsubmit="return false;">
+                    <input type="hidden" id="edit-log-id">
+                    
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label for="edit-log-date">วันที่ใช้งาน <span class="req">*</span></label>
+                            <input type="date" id="edit-log-date" class="form-control">
+                        </div>
+                        <div class="form-group col-6">
+                            <label for="edit-log-period">คาบเรียน/ช่วงเวลา <span class="req">*</span></label>
+                            <select id="edit-log-period" class="form-control">
+                                <option value="">-- เลือกคาบเรียน / ช่วงเวลา --</option>
+                                <optgroup label="⏰ คาบเรียนปกติตามตาราง">
+                                    <option value="คาบที่ 1 (08.30 - 09.30 น.)">คาบที่ 1 (08.30 - 09.30 น.)</option>
+                                    <option value="คาบที่ 2 (09.30 - 10.30 น.)">คาบที่ 2 (09.30 - 10.30 น.)</option>
+                                    <option value="คาบที่ 3 (10.30 - 11.30 น.)">คาบที่ 3 (10.30 - 11.30 น.)</option>
+                                    <option value="คาบที่ 4 (11.30 - 12.30 น.)">คาบที่ 4 (11.30 - 12.30 น.)</option>
+                                    <option value="คาบที่ 5 (12.30 - 13.30 น.)">คาบที่ 5 (12.30 - 13.30 น.)</option>
+                                    <option value="คาบที่ 6 (13.30 - 14.30 น.)">คาบที่ 6 (13.30 - 14.30 น.)</option>
+                                    <option value="คาบที่ 7 (14.30 - 15.30 น.)">คาบที่ 7 (14.30 - 15.30 น.)</option>
+                                </optgroup>
+                                <optgroup label="☀️ ช่วงเวลาวันทำการปกติ">
+                                    <option value="ช่วงเช้า (2-3 คาบติด)">ช่วงเช้า (2-3 คาบติด)</option>
+                                    <option value="ช่วงบ่าย (2-3 คาบติด)">ช่วงบ่าย (2-3 คาบติด)</option>
+                                    <option value="กิจกรรมพิเศษ/อบรมในเวลาราชการ">กิจกรรมพิเศษ/อบรมในเวลาราชการ</option>
+                                </optgroup>
+                                <optgroup label="🌙 นอกเวลาราชการ & วันหยุด">
+                                    <option value="นอกเวลาราชการ - หลังเลิกเรียน (เย็นวันจันทร์-ศุกร์)">นอกเวลาราชการ - หลังเลิกเรียน (เย็นวันจันทร์-ศุกร์)</option>
+                                    <option value="นอกเวลาราชการ - วันเสาร์ / วันอาทิตย์ (อบรม/เข้าค่าย)">นอกเวลาราชการ - วันเสาร์ / วันอาทิตย์ (อบรม/เข้าค่าย)</option>
+                                    <option value="นอกเวลาราชการ - วันหยุดนักขัตฤกษ์ / ปิดภาคเรียน">นอกเวลาราชการ - วันหยุดนักขัตฤกษ์ / ปิดภาคเรียน</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label for="edit-teacher-name">ชื่อ-นามสกุล ครูผู้สอน <span class="req">*</span></label>
+                            <input type="text" id="edit-teacher-name" class="form-control">
+                        </div>
+                        <div class="form-group col-6">
+                            <label for="edit-subject-group">กลุ่มสาระการเรียนรู้ <span class="req">*</span></label>
+                            <select id="edit-subject-group" class="form-control">
+                                <option value="วิทยาศาสตร์และเทคโนโลยี">วิทยาศาสตร์และเทคโนโลยี</option>
+                                <option value="คณิตศาสตร์">คณิตศาสตร์</option>
+                                <option value="ภาษาไทย">ภาษาไทย</option>
+                                <option value="ภาษาต่างประเทศ">ภาษาต่างประเทศ</option>
+                                <option value="สังคมศึกษา ศาสนา และวัฒนธรรม">สังคมศึกษา ศาสนา และวัฒนธรรม</option>
+                                <option value="สุขศึกษาและพลศึกษา">สุขศึกษาและพลศึกษา</option>
+                                <option value="ศิลปะ">ศิลปะ</option>
+                                <option value="การงานอาชีพ">การงานอาชีพ</option>
+                                <option value="แนะแนว/กิจกรรมพัฒนาผู้เรียน">แนะแนว/กิจกรรมพัฒนาผู้เรียน</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label for="edit-grade-level">ระดับชั้นเรียน <span class="req">*</span></label>
+                            <select id="edit-grade-level" class="form-control">
+                                <option value="ประถมศึกษาปีที่ 1">ประถมศึกษาปีที่ 1</option>
+                                <option value="ประถมศึกษาปีที่ 2">ประถมศึกษาปีที่ 2</option>
+                                <option value="ประถมศึกษาปีที่ 3">ประถมศึกษาปีที่ 3</option>
+                                <option value="ประถมศึกษาปีที่ 4">ประถมศึกษาปีที่ 4</option>
+                                <option value="ประถมศึกษาปีที่ 5">ประถมศึกษาปีที่ 5</option>
+                                <option value="ประถมศึกษาปีที่ 6">ประถมศึกษาปีที่ 6</option>
+                                <option value="มัธยมศึกษาปีที่ 1">มัธยมศึกษาปีที่ 1</option>
+                                <option value="มัธยมศึกษาปีที่ 2">มัธยมศึกษาปีที่ 2</option>
+                                <option value="มัธยมศึกษาปีที่ 3">มัธยมศึกษาปีที่ 3</option>
+                                <option value="ครู/บุคลากร">ครู/บุคลากร</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-6">
+                            <label for="edit-device-number">หมายเลขเครื่อง Chromebook <span class="req">*</span></label>
+                            <input type="text" id="edit-device-number" class="form-control">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edit-activity-type">ประเภทกิจกรรมหลัก <span class="req">*</span></label>
+                        <input type="text" id="edit-activity-type" class="form-control">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edit-learning-outcome">📊 ผลลัพธ์ที่ได้จากการใช้ Chrome book <span class="req">*</span></label>
+                        <textarea id="edit-learning-outcome" class="form-control" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-cancel-edit" type="button">ยกเลิก</button>
+                <button class="btn btn-amber" id="btn-save-edit" type="button">
+                    <i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไข
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
     <footer class="main-footer">
         <div class="container text-center">
@@ -370,6 +514,6 @@
     <div class="toast-container" id="toast-container"></div>
 
     <!-- Custom JavaScript with Cache Bashing Version -->
-    <script src="app.js?v=20260813_9"></script>
+    <script src="app.js?v=20260814_2"></script>
 </body>
 </html>

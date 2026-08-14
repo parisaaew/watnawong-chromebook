@@ -1,12 +1,12 @@
 /**
  * Cloudflare Pages Function: /api/logs
- * โรงเรียนวัดนาวง - บันทึกตรงและดึงข้อมูลจาก Cloudflare D1 Database โดยตรง
+ * โรงเรียนวัดนาวง - บันทึก ดึงข้อมูล แก้ไข และลบจาก Cloudflare D1 Database โดยตรง
  */
 
 export async function onRequestGet(context) {
     const corsHeaders = {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
         'Content-Type': 'application/json; charset=utf-8'
     };
@@ -32,7 +32,7 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
     const corsHeaders = {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
         'Content-Type': 'application/json; charset=utf-8'
     };
@@ -52,7 +52,7 @@ export async function onRequestPost(context) {
             `INSERT INTO chromebook_logs (id, date, period, teacher_name, subject_group, grade_level, device_number, activity_type, activity_detail, learning_outcome, image, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(
-            id, date, period, teacherName, subjectGroup, gradeLevel, deviceNumber, activityType, activityDetail, learningOutcome, image || null, createdAt || new Date().toISOString()
+            id, date, period, teacherName, subjectGroup, gradeLevel, deviceNumber, activityType, activityDetail || activityType, learningOutcome, image || null, createdAt || new Date().toISOString()
         ).run();
 
         return new Response(JSON.stringify({ success: true, id }), { status: 201, headers: corsHeaders });
@@ -61,10 +61,43 @@ export async function onRequestPost(context) {
     }
 }
 
+export async function onRequestPut(context) {
+    const corsHeaders = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Content-Type': 'application/json; charset=utf-8'
+    };
+
+    if (!context.env || !context.env.DB) {
+        return new Response(JSON.stringify({ 
+            error: 'DB_BINDING_MISSING',
+            message: 'ยังไม่ได้ผูกฐานข้อมูล D1 ใน Cloudflare Pages Settings -> Functions' 
+        }), { status: 500, headers: corsHeaders });
+    }
+
+    try {
+        const body = await context.request.json();
+        const { id, date, period, teacherName, subjectGroup, gradeLevel, deviceNumber, activityType, activityDetail, learningOutcome, image } = body;
+
+        await context.env.DB.prepare(
+            `UPDATE chromebook_logs 
+             SET date = ?, period = ?, teacher_name = ?, subject_group = ?, grade_level = ?, device_number = ?, activity_type = ?, activity_detail = ?, learning_outcome = ?, image = ?
+             WHERE id = ?`
+        ).bind(
+            date, period, teacherName, subjectGroup, gradeLevel, deviceNumber, activityType, activityDetail || activityType, learningOutcome, image || null, id
+        ).run();
+
+        return new Response(JSON.stringify({ success: true, id }), { status: 200, headers: corsHeaders });
+    } catch (error) {
+        return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: corsHeaders });
+    }
+}
+
 export async function onRequestDelete(context) {
     const corsHeaders = {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
         'Content-Type': 'application/json; charset=utf-8'
     };
@@ -91,7 +124,7 @@ export async function onRequestOptions() {
     return new Response(null, {
         headers: {
             'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
             'Access-Control-Allow-Headers': 'Content-Type'
         }
     });

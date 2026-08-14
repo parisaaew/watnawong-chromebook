@@ -1,19 +1,15 @@
 /**
  * ระบบบันทึกการใช้งาน Chromebook - โรงเรียนวัดนาวง
- * Main Application Script (Clean Production Version)
+ * Main Application Script (Admin Security & Cloudflare D1 Integration)
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    const STORAGE_KEY = 'watnawong_chromebook_logs_v12';
+    const STORAGE_KEY = 'watnawong_chromebook_logs_v15';
     const API_ENDPOINT = '/api/logs';
+    const ADMIN_PASSWORD = 'admin121314'; // รหัสผ่านผู้ดูแลระบบตามระบุ
     
     let logsData = [];
-    try {
-        logsData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    } catch (e) {
-        logsData = [];
-    }
-    
+    let isAdmin = sessionStorage.getItem('watnawong_admin_session') === 'true';
     let currentImageBase64 = null;
     let subjectChart = null;
     let activityChart = null;
@@ -96,13 +92,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const filterSubject = document.getElementById('filter-subject');
         const btnExportCsv = document.getElementById('btn-export-csv');
 
-        if (btnSubmit) {
-            btnSubmit.addEventListener('click', validateAndSaveForm);
-        }
+        // Admin Login Elements
+        const btnAdminLoginTrigger = document.getElementById('btn-admin-login-trigger');
+        const btnAdminLogout = document.getElementById('btn-admin-logout');
+        const btnCloseLoginModal = document.getElementById('btn-close-login-modal');
+        const btnCancelAdminLogin = document.getElementById('btn-cancel-admin-login');
+        const btnSubmitAdminLogin = document.getElementById('btn-submit-admin-login');
+        const adminPasswordInput = document.getElementById('admin-password-input');
 
-        if (logForm) {
-            logForm.addEventListener('submit', validateAndSaveForm);
-        }
+        // Admin Edit Elements
+        const btnCloseEditModal = document.getElementById('btn-close-edit-modal');
+        const btnCancelEdit = document.getElementById('btn-cancel-edit');
+        const btnSaveEdit = document.getElementById('btn-save-edit');
+
+        if (btnSubmit) btnSubmit.addEventListener('click', validateAndSaveForm);
+        if (logForm) logForm.addEventListener('submit', validateAndSaveForm);
 
         if (activityTypeSelect) {
             activityTypeSelect.addEventListener('change', (e) => {
@@ -148,19 +152,76 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (searchInput) searchInput.addEventListener('input', renderTable);
         if (filterSubject) filterSubject.addEventListener('change', renderTable);
-
         if (btnExportCsv) btnExportCsv.addEventListener('click', exportToCSV);
 
+        // Modal Close Events
         const btnCloseModal = document.getElementById('btn-close-modal');
         const btnModalCloseAction = document.getElementById('btn-modal-close-action');
         const detailModal = document.getElementById('detail-modal');
 
-        if (btnCloseModal) btnCloseModal.addEventListener('click', closeModal);
-        if (btnModalCloseAction) btnModalCloseAction.addEventListener('click', closeModal);
+        if (btnCloseModal) btnCloseModal.addEventListener('click', () => closeModal('detail-modal'));
+        if (btnModalCloseAction) btnModalCloseAction.addEventListener('click', () => closeModal('detail-modal'));
         if (detailModal) {
             detailModal.addEventListener('click', (e) => {
-                if (e.target === detailModal) closeModal();
+                if (e.target === detailModal) closeModal('detail-modal');
             });
+        }
+
+        // --- ADMIN LOGIN EVENTS ---
+        if (btnAdminLoginTrigger) {
+            btnAdminLoginTrigger.addEventListener('click', () => {
+                const modal = document.getElementById('admin-login-modal');
+                const passInput = document.getElementById('admin-password-input');
+                const errEl = document.getElementById('admin-login-error');
+                if (errEl) errEl.style.display = 'none';
+                if (passInput) passInput.value = '';
+                if (modal) modal.style.display = 'flex';
+            });
+        }
+
+        if (btnCloseLoginModal) btnCloseLoginModal.addEventListener('click', () => closeModal('admin-login-modal'));
+        if (btnCancelAdminLogin) btnCancelAdminLogin.addEventListener('click', () => closeModal('admin-login-modal'));
+
+        if (btnSubmitAdminLogin) {
+            btnSubmitAdminLogin.addEventListener('click', handleAdminLogin);
+        }
+        if (adminPasswordInput) {
+            adminPasswordInput.addEventListener('keyup', (e) => {
+                if (e.key === 'Enter') handleAdminLogin();
+            });
+        }
+
+        if (btnAdminLogout) {
+            btnAdminLogout.addEventListener('click', () => {
+                isAdmin = false;
+                sessionStorage.removeItem('watnawong_admin_session');
+                showToast('ออกจากระบบผู้ดูแลระบบเรียบร้อยแล้ว', 'info');
+                renderApp();
+            });
+        }
+
+        // --- ADMIN EDIT LOG EVENTS ---
+        if (btnCloseEditModal) btnCloseEditModal.addEventListener('click', () => closeModal('admin-edit-modal'));
+        if (btnCancelEdit) btnCancelEdit.addEventListener('click', () => closeModal('admin-edit-modal'));
+        if (btnSaveEdit) btnSaveEdit.addEventListener('click', handleSaveEdit);
+    }
+
+    function handleAdminLogin() {
+        const passInput = document.getElementById('admin-password-input');
+        const errEl = document.getElementById('admin-login-error');
+        const password = passInput ? passInput.value : '';
+
+        if (password === ADMIN_PASSWORD) {
+            isAdmin = true;
+            sessionStorage.setItem('watnawong_admin_session', 'true');
+            closeModal('admin-login-modal');
+            showToast('🎉 เข้าสู่ระบบผู้ดูแลระบบ (Admin) สำเร็จแล้ว!', 'success');
+            renderApp();
+        } else {
+            if (errEl) {
+                errEl.textContent = '❌ รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
+                errEl.style.display = 'block';
+            }
         }
     }
 
@@ -305,15 +366,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (groupOtherActivity) groupOtherActivity.style.display = 'none';
     }
 
-    function saveLocalCache() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(logsData));
-        } catch (e) {
-            console.warn('LocalStorage save error:', e);
-        }
-    }
-
     function renderApp() {
+        // Toggle Admin UI Badge & Controls
+        const btnAdminLoginTrigger = document.getElementById('btn-admin-login-trigger');
+        const adminActiveBadge = document.getElementById('admin-active-badge');
+        const adminExportBox = document.getElementById('admin-export-box');
+
+        if (isAdmin) {
+            if (btnAdminLoginTrigger) btnAdminLoginTrigger.style.display = 'none';
+            if (adminActiveBadge) adminActiveBadge.style.display = 'inline-flex';
+            if (adminExportBox) adminExportBox.style.display = 'block';
+        } else {
+            if (btnAdminLoginTrigger) btnAdminLoginTrigger.style.display = 'inline-flex';
+            if (adminActiveBadge) adminActiveBadge.style.display = 'none';
+            if (adminExportBox) adminExportBox.style.display = 'none';
+        }
+
         updateStats();
         renderTable();
         updateCharts();
@@ -409,6 +477,24 @@ document.addEventListener('DOMContentLoaded', () => {
         tableBody.innerHTML = filtered.map(item => {
             const thaiDate = formatThaiDate(item.date);
 
+            // ปุ่มการจัดการตามสิทธิ์ผู้ใช้งาน
+            let actionButtonsHTML = `
+                <button class="btn-icon" type="button" onclick="viewDetail('${item.id}')" title="ดูรายละเอียดเต็ม">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            `;
+
+            if (isAdmin) {
+                actionButtonsHTML += `
+                    <button class="btn-icon edit" type="button" onclick="openEditModal('${item.id}')" title="แก้ไขรายการนี้">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button class="btn-icon danger" type="button" onclick="deleteLogFromDatabase('${item.id}')" title="ลบรายการนี้">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                `;
+            }
+
             return `
                 <tr>
                     <td>
@@ -435,12 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </td>
                     <td class="text-center">
                         <div style="display: flex; gap: 0.35rem; justify-content: center;">
-                            <button class="btn-icon" type="button" onclick="viewDetail('${item.id}')" title="ดูรายละเอียดเต็ม">
-                                <i class="fa-solid fa-eye"></i>
-                            </button>
-                            <button class="btn-icon danger" type="button" onclick="deleteLogFromDatabase('${item.id}')" title="ลบรายการนี้">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
+                            ${actionButtonsHTML}
                         </div>
                     </td>
                 </tr>
@@ -504,17 +585,88 @@ document.addEventListener('DOMContentLoaded', () => {
         detailModal.style.display = 'flex';
     };
 
-    function closeModal() {
-        const detailModal = document.getElementById('detail-modal');
-        if (detailModal) detailModal.style.display = 'none';
+    window.openEditModal = function(id) {
+        if (!isAdmin) {
+            showToast('⚠️ สิทธิ์นี้สำหรับผู้ดูแลระบบเท่านั้น', 'warning');
+            return;
+        }
+
+        const item = logsData.find(x => x.id === id);
+        if (!item) return;
+
+        document.getElementById('edit-log-id').value = item.id;
+        document.getElementById('edit-log-date').value = item.date;
+        document.getElementById('edit-log-period').value = item.period;
+        document.getElementById('edit-teacher-name').value = item.teacherName;
+        document.getElementById('edit-subject-group').value = item.subjectGroup;
+        document.getElementById('edit-grade-level').value = item.gradeLevel;
+        document.getElementById('edit-device-number').value = item.deviceNumber;
+        document.getElementById('edit-activity-type').value = item.activityType;
+        document.getElementById('edit-learning-outcome').value = item.learningOutcome;
+
+        const modal = document.getElementById('admin-edit-modal');
+        if (modal) modal.style.display = 'flex';
+    };
+
+    async function handleSaveEdit() {
+        if (!isAdmin) {
+            showToast('⚠️ สิทธิ์นี้สำหรับผู้ดูแลระบบเท่านั้น', 'warning');
+            return;
+        }
+
+        const id = document.getElementById('edit-log-id')?.value;
+        const date = document.getElementById('edit-log-date')?.value;
+        const period = document.getElementById('edit-log-period')?.value;
+        const teacherName = document.getElementById('edit-teacher-name')?.value.trim();
+        const subjectGroup = document.getElementById('edit-subject-group')?.value;
+        const gradeLevel = document.getElementById('edit-grade-level')?.value;
+        const deviceNumber = document.getElementById('edit-device-number')?.value.trim();
+        const activityType = document.getElementById('edit-activity-type')?.value.trim();
+        const learningOutcome = document.getElementById('edit-learning-outcome')?.value.trim();
+
+        if (!date || !period || !teacherName || !subjectGroup || !gradeLevel || !deviceNumber || !activityType || !learningOutcome) {
+            showToast('⚠️ กรุณากรอกข้อมูลแก้ไขให้ครบทุกช่อง', 'warning');
+            return;
+        }
+
+        const updatedRecord = {
+            id, date, period, teacherName, subjectGroup, gradeLevel, deviceNumber, activityType, activityDetail: activityType, learningOutcome
+        };
+
+        showToast('กำลังบันทึกการแก้ไขเข้า Cloudflare D1...', 'info');
+
+        try {
+            const res = await fetch(API_ENDPOINT, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updatedRecord)
+            });
+
+            if (res.ok) {
+                closeModal('admin-edit-modal');
+                showToast('💾 แก้ไขข้อมูลใน Cloudflare D1 สำเร็จแล้ว!', 'success');
+                fetchLogsFromDatabase();
+            } else {
+                const errJson = await res.json();
+                showToast(`เกิดข้อผิดพลาดในการแก้ไข: ${errJson.error}`, 'warning');
+            }
+        } catch (err) {
+            console.error('Update Error:', err);
+            showToast('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อแก้ไขได้', 'warning');
+        }
     }
 
     window.deleteLogFromDatabase = async function(id) {
+        if (!isAdmin) {
+            showToast('⚠️ สิทธิ์นี้สำหรับผู้ดูแลระบบเท่านั้น', 'warning');
+            return;
+        }
+
         if (confirm('คุณต้องการลบรายการบันทึกนี้ออกจากฐานข้อมูลใช่หรือไม่?')) {
             try {
                 const res = await fetch(`${API_ENDPOINT}?id=${id}`, { method: 'DELETE' });
                 if (res.ok) {
-                    showToast('ลบรายการบันทึกออกจาก Cloudflare D1 สำเร็จแล้ว', 'info');
+                    showToast('🗑️ ลบรายการบันทึกออกจาก Cloudflare D1 สำเร็จแล้ว', 'info');
                     fetchLogsFromDatabase();
                 }
             } catch (err) {
@@ -522,6 +674,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     };
+
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) modal.style.display = 'none';
+    }
 
     function initCharts() {
         try {
@@ -604,6 +761,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function exportToCSV() {
+        if (!isAdmin) {
+            showToast('⚠️ สิทธิ์นี้สำหรับผู้ดูแลระบบเท่านั้น', 'warning');
+            return;
+        }
+
         if (!logsData || logsData.length === 0) {
             showToast('ไม่มีข้อมูลการใช้งานให้ส่งออก', 'warning');
             return;
